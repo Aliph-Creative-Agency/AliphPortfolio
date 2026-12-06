@@ -198,7 +198,13 @@
     cur = null;
     drawer.hidden = true;
     say("");
-    if (holder && holder.isConnected) holder.focus();
+    /* Focus goes back to what opened the drawer, except a film frame opened by tap or click: like the site's
+       lightbox, it is not given focus back. The home strip holds and re-centres on a focused frame (it treats the
+       returned focus as a keyboard one when the Alt text field had it), which moved the strip under the next tap
+       and WebKit dropped that tap. preventScroll: the tagged frame can be off screen (the loop shows a copy). */
+    var back = holder && holder.isConnected && (keyOpen || !holder.closest(".film-frame, .film-group"));
+    if (back) holder.focus({ preventScroll: true });
+    else if (document.activeElement && drawer.contains(document.activeElement)) document.activeElement.blur();
   }
   closeBtn.addEventListener("click", closeDrawer);
 
@@ -484,11 +490,13 @@
     return frame ? frame.querySelector("[data-es]") : null;
   }
   /* window + capture: before editor.js's document listener and before every handler the page has */
+  var keyOpen = false; // the drawer was opened from the keyboard (Enter / Space on a holder): focus returns on close
   window.addEventListener("click", function (e) {
     var el = holderOf(e.target);
     if (!el) return;
     e.preventDefault();
     e.stopImmediatePropagation();
+    keyOpen = e.detail === 0; // a click synthesised from Enter on a focused frame has detail 0
     openDrawer(el);
   }, true);
   window.addEventListener("keydown", function (e) {
@@ -501,6 +509,7 @@
     if ((e.key === "Enter" || e.key === " ") && e.target && e.target.hasAttribute && e.target.hasAttribute("data-es") && !e.target.closest("[data-editor-ui]")) {
       e.preventDefault();
       e.stopImmediatePropagation();
+      keyOpen = true;
       openDrawer(e.target);
     }
   }, true);
