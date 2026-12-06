@@ -15,7 +15,7 @@
    registry.json  the editable surface: every text key (I18N) with the pages
                   and section it appears in, its kind and its length ceiling;
                   every FIELD (the SEO head strings and the editable copy in
-                  SUBCATS / PROJECTS / TESTIMONIALS, see below); every media
+                  SUBCATS / TESTIMONIALS, see below); every media
                   slot with the default it was generated from.
 
    Kinds. text      one string per locale, set with textContent.
@@ -46,9 +46,6 @@
      subcat.<svc>.<id>.<name|desc|descShort>
                                   SUBCATS. desc / descShort ARE the ring
                                   lines (the paragraph under a service ring).
-     project.<i>.<name|desc|tagline|body>
-                                  PROJECTS[i] (0-based, the index RINGS'
-                                  `project` uses).
      testimonial.<i>.<name|business|quote>
                                   TESTIMONIALS[i] (0-based).
    Each carries `path`: where its {ar, en} pair sits in defaults (an object to
@@ -219,13 +216,8 @@ function buildFields(T) {
         { ...where, sizeFrom: [s.descShort || s.desc] }));
     });
   }
-  T.PROJECTS.forEach((p, i) => {
-    const w = { pages: ["home", "library"], section: "projects" };
-    out.push(field(`project.${i}.name`, "PROJECTS", ["PROJECTS", i], p, w));
-    out.push(field(`project.${i}.desc`, "PROJECTS", ["PROJECTS", i, "desc"], p.desc, w));
-    out.push(field(`project.${i}.tagline`, "PROJECTS", ["PROJECTS", i, "profile", "tagline"], p.profile.tagline, w));
-    out.push(field(`project.${i}.body`, "PROJECTS", ["PROJECTS", i, "profile", "body"], p.profile.body, w));
-  });
+  /* PROJECTS has no fields: the Tech solutions profiles are their own table
+     (migration 0005, worker/src/tech/), edited in the dashboard's Media page. */
   /* an anonymous testimonial (name null) can be given a name: sized on all names */
   const names = T.TESTIMONIALS.map((t) => t.name).filter(Boolean);
   T.TESTIMONIALS.forEach((t, i) => {

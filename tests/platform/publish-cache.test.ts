@@ -134,7 +134,7 @@ describe("publish(db, by)", () => {
     let raced = false;
     const racy = spiedDb([], async (method, args) => {
       // the write batch is the one that starts with the revisions insert
-      if (method === "batch" && !raced && (args[0] as unknown[]).length === 9) {
+      if (method === "batch" && !raced && (args[0] as unknown[]).length === 10) {
         raced = true;
         await draftText("heroPara", "جديد");
       }

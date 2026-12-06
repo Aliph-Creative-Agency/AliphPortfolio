@@ -584,40 +584,29 @@ const MEDIA = [
 ];
 
 /* ══════════ the software work ══════════
-   Three real projects, all three live, all three built by the agency. This
-   array replaced twelve invented ones on 2026-08-22 — the last fabricated
-   content on the site (open question 14).
+   The DEFAULTS of the Tech solutions profiles. Since the admin build they are
+   edited in the dashboard (Media → Tech solutions; table `tech`, migration
+   0005, worker/src/tech/) and arrive in the published snapshot as `tech`,
+   which the admin content merge below turns back into rows of this shape and
+   puts in place of these (mergeContent). Migration 0005 seeded the table with
+   exactly these three, published, so a store whose profiles still equal them
+   leaves the page as it is, byte for byte (the snapshot then carries no
+   `tech`). This copy is what a page shows with no store at all (the static
+   host, a crawler of the bare asset, D1 down with nothing cached), and what
+   resources/build_static.mjs writes into the @static regions.
+
+   Array order IS the order of the Tech section (the dashboard's order).
+   `kind` is the profile's type: site | app | portfolio | system | other.
+   `cover` and each of `shots` is an image ref: a site path under
+   /assets/shots/ (these defaults; derive_shots.py cut their -card, -cover and
+   -t variants) or an R2 key admin/tech/… (an upload, one file, served from
+   media.aliphcreative.com). `id` is stable; RINGS.tech names a project by it.
 
    ⚠️ Only `tech` entries carrying a `profile` are rendered, by renderLibrary.
-   A design or photography project added here will not appear: that work comes
-   from MEDIA and is shown as itself. This array exists because there is no
-   photograph of a booking system.
-
-   ⚠️ `url` is the live deployment and opens in a new tab. `shots` are real
-   screenshots in assets/shots/, captured from those deployments — not seeds,
-   not placeholders. Re-capture with resources/shoot.py if a site changes: a
-   portfolio showing a screenshot of a page that no longer looks like that is
-   worse than showing no screenshot at all. */
+   ⚠️ `url` is the live deployment and opens in a new tab. */
 const PROJECTS = [
   {
-    ar: "رتريت عودة الملكة", en: "Queen's Retreat", date: "2026-07", cat: "tech",
-    desc: {
-      ar: "موقع الرتريت ونظام التسجيل الذي يقف خلفه: استمارة، وتوزيع على المحطّات، وسقف لكل جلسة.",
-      en: "The retreat's site and the registration system behind it: a form, station allocation, and a ceiling on every session."
-    },
-    profile: {
-      kind: "site",
-      url: "https://queensretreat.ceo-6c6.workers.dev",
-      tagline: { ar: "موقع · نظام تسجيل · جدولة محطّات", en: "Website · Registration · Station scheduling" },
-      body: {
-        ar: "رتريت قيادي ليوم واحد بستّ محطّات، كل واحدة باسم مدرّبتها، وكل مشتركة تدور على ثلاث منها في أوقات محدّدة. الصفحة تحكي الرتريت، والاستمارة تفعل الباقي: تتحقّق من المدخلات، وتحسب ما تبقّى من المقاعد في كل محطّة وكل جولة، ثم تكتب الصفّ في جدول المنظّمات مباشرة. والمقاعد المتبقّية معروضة على الصفحة نفسها، لأنّ رتريتًا محدود العدد يجب أن يقول ذلك قبل التسجيل لا بعده.",
-        en: "A one-day leadership retreat with six stations, each named for the woman running it, and every participant rotating through three of them at set times. The page tells the retreat's story; the form does the rest: it validates, works out how many seats are left in each station in each round, then writes the row straight into the organisers' sheet. The remaining seats are shown on the page itself, because a retreat with a hard limit should say so before you register, not after.",
-      },
-      shots: ["queens-retreat-1", "queens-retreat-2", "queens-retreat-3",
-        "queens-retreat-4", "queens-retreat-5"],
-    }
-  },
-  {
+    id: "al-baydar",
     ar: "دعوة افتتاح البيدر", en: "Al Baydar Opening", date: "2026-08", cat: "tech",
     desc: {
       ar: "بطاقة دعوة تعمل: عدٌّ تنازليّ للموعد، ورشتان تُختار إحداهما، واستمارة تحجز المقعد باسمٍ واحد.",
@@ -631,11 +620,33 @@ const PROJECTS = [
         ar: "مساء واحد، وصفحة واحدة تحمله. المكان يُعرَّف قبل أن يُدعى إليه أحد، ثمّ العدّ التنازليّ يجعل الموعد شيئًا يقترب لا سطرًا مكتوبًا. الورشتان، تعبئة العطر مع Méjana وزراعة الصبّار في الفخّار، معروضتان جنبًا إلى جنب لأنّ الاختيار بينهما هو القرار الوحيد المطلوب من الضيف، والاستمارة تحته لا تسأل إلّا عن الاسم؛ الهاتف وعدد المرافقين اختياريّان. وما إن يُسجَّل الاسم حتى تعرض الصفحة الموعد جاهزًا للإضافة إلى التقويم والمكان جاهزًا على الخريطة، لأنّ الدعوة التي لا تُوصِل إلى الباب لم تكتمل.",
         en: "One evening, and one page carrying it. The place introduces itself before anyone is invited into it, and the countdown turns the date into something approaching rather than a line of text. The two workshops, perfume-filling with Méjana and planting a cactus in pottery, sit side by side because choosing between them is the only decision the guest is asked to make, and the form beneath asks for nothing but a name; phone and companions are optional. The moment the name is in, the page hands back the date ready for a calendar and the address ready for a map, because an invitation that does not get you to the door is unfinished.",
       },
-      shots: ["al-baydar-1", "al-baydar-2", "al-baydar-3",
-        "al-baydar-4", "al-baydar-5"],
+      cover: "/assets/shots/al-baydar-cover.webp",
+      shots: ["/assets/shots/al-baydar-1.webp", "/assets/shots/al-baydar-2.webp", "/assets/shots/al-baydar-3.webp",
+        "/assets/shots/al-baydar-4.webp", "/assets/shots/al-baydar-5.webp"],
     }
   },
   {
+    id: "queens-retreat",
+    ar: "رتريت عودة الملكة", en: "Queen's Retreat", date: "2026-07", cat: "tech",
+    desc: {
+      ar: "موقع الرتريت ونظام التسجيل الذي يقف خلفه: استمارة، وتوزيع على المحطّات، وسقف لكل جلسة.",
+      en: "The retreat's site and the registration system behind it: a form, station allocation, and a ceiling on every session."
+    },
+    profile: {
+      kind: "site",
+      url: "https://queensretreat.ceo-6c6.workers.dev",
+      tagline: { ar: "موقع · نظام تسجيل · جدولة محطّات", en: "Website · Registration · Station scheduling" },
+      body: {
+        ar: "رتريت قيادي ليوم واحد بستّ محطّات، كل واحدة باسم مدرّبتها، وكل مشتركة تدور على ثلاث منها في أوقات محدّدة. الصفحة تحكي الرتريت، والاستمارة تفعل الباقي: تتحقّق من المدخلات، وتحسب ما تبقّى من المقاعد في كل محطّة وكل جولة، ثم تكتب الصفّ في جدول المنظّمات مباشرة. والمقاعد المتبقّية معروضة على الصفحة نفسها، لأنّ رتريتًا محدود العدد يجب أن يقول ذلك قبل التسجيل لا بعده.",
+        en: "A one-day leadership retreat with six stations, each named for the woman running it, and every participant rotating through three of them at set times. The page tells the retreat's story; the form does the rest: it validates, works out how many seats are left in each station in each round, then writes the row straight into the organisers' sheet. The remaining seats are shown on the page itself, because a retreat with a hard limit should say so before you register, not after.",
+      },
+      cover: "/assets/shots/queens-retreat-cover.webp",
+      shots: ["/assets/shots/queens-retreat-1.webp", "/assets/shots/queens-retreat-2.webp", "/assets/shots/queens-retreat-3.webp",
+        "/assets/shots/queens-retreat-4.webp", "/assets/shots/queens-retreat-5.webp"],
+    }
+  },
+  {
+    id: "seeko-seeko",
     ar: "سيكو سيكو: ليلة سينما", en: "Seeko Seeko: Movie Night", date: "2026-05", cat: "tech",
     desc: {
       ar: "صفحة واحدة لليلة سينمائيّة واحدة، مبنيّة حول فعلٍ واحد: احجز مقعدك.",
@@ -649,7 +660,9 @@ const PROJECTS = [
         ar: "ليلة واحدة، ومكان واحد، وسعر واحد، فالصفحة كلّها فعل واحد. التاريخ والمكان والوقت والتذكرة في صفٍّ واحد أعلى الطيّة، والاستمارة تحتها مباشرةً بأربعة حقول لا أكثر. صُمِّمت للهاتف أوّلًا، لأنّ الرابط يصل عبر واتساب ويُفتح في الشارع.",
         en: "One night, one venue, one price, so the whole page is one action. Date, venue, time and ticket sit in a single row above the fold, with the form directly beneath it and four fields in it, no more. Built phone-first, because the link arrives over WhatsApp and gets opened in the street.",
       },
-      shots: ["seeko-seeko-1", "seeko-seeko-2", "seeko-seeko-3", "seeko-seeko-4"],
+      cover: "/assets/shots/seeko-seeko-cover.webp",
+      shots: ["/assets/shots/seeko-seeko-1.webp", "/assets/shots/seeko-seeko-2.webp", "/assets/shots/seeko-seeko-3.webp",
+        "/assets/shots/seeko-seeko-4.webp"],
     }
   },
 ];
@@ -2273,9 +2286,9 @@ const RINGS = {
        1600x1000 plate the profile sheet shows, which derive_shots.py already
        cuts. This is the same split `data-full` already makes on the archive's
        thumbnails — the tile is the small file, the overlay is the real one. */
-    { shot: "queens-retreat-cover", full: "queens-retreat-1", project: 0, sub: "landing", r: 1 },
-    { shot: "al-baydar-cover", full: "al-baydar-1", project: 1, sub: "landing", r: 1 },
-    { shot: "seeko-seeko-cover", full: "seeko-seeko-1", project: 2, sub: "landing", r: 1 },
+    { shot: "queens-retreat-cover", full: "queens-retreat-1", project: "queens-retreat", sub: "landing", r: 1 },
+    { shot: "al-baydar-cover", full: "al-baydar-1", project: "al-baydar", sub: "landing", r: 1 },
+    { shot: "seeko-seeko-cover", full: "seeko-seeko-1", project: "seeko-seeko", sub: "landing", r: 1 },
   ],
 };
 
@@ -2346,13 +2359,6 @@ function fieldPath(T, key) {
     if (k[3] === "name") return ["SUBCATS", k[1], i];
     return k[3] === "desc" || k[3] === "descShort" ? ["SUBCATS", k[1], i, k[3]] : null;
   }
-  if (k[0] === "project" && k.length === 3) {
-    const i = index(T.PROJECTS, k[1]);
-    if (i < 0) return null;
-    if (k[2] === "name") return ["PROJECTS", i];
-    if (k[2] === "desc") return ["PROJECTS", i, "desc"];
-    return k[2] === "tagline" || k[2] === "body" ? ["PROJECTS", i, "profile", k[2]] : null;
-  }
   if (k[0] === "testimonial" && k.length === 3) {
     const i = index(T.TESTIMONIALS, k[1]);
     return i >= 0 && ["name", "business", "quote"].includes(k[2]) ? ["TESTIMONIALS", i, k[2]] : null;
@@ -2394,9 +2400,32 @@ function mediaRow(g, base) {
   return m;
 }
 
+/* A Tech solutions profile (snapshot `tech`) as a PROJECTS row, the shape
+   main.js and the region renderers read. An empty short line (desc) shows the
+   tagline instead. */
+function projectRow(t) {
+  const pair = (p) => ({ ar: (p && p.ar) || "", en: (p && p.en) || "" });
+  const tagline = pair(t.tagline);
+  const desc = pair(t.desc);
+  return {
+    id: t.id,
+    ar: (t.name && t.name.ar) || "", en: (t.name && t.name.en) || "", date: t.date || "", cat: "tech",
+    desc: { ar: desc.ar || tagline.ar, en: desc.en || tagline.en },
+    profile: {
+      kind: t.type, url: t.url || "", tagline, body: pair(t.body),
+      cover: t.cover || "", shots: Array.isArray(t.shots) ? t.shots.slice() : [],
+    },
+  };
+}
+
 /** Merge a published snapshot into the tables T, in place. Returns T. */
 function mergeContent(T, s) {
   if (!s) return T;
+  /* the profiles first: they replace the tech rows wholesale, other rows stay */
+  if (Array.isArray(s.tech) && Array.isArray(T.PROJECTS)) {
+    const rest = T.PROJECTS.filter((p) => !(p.cat === "tech" && p.profile));
+    T.PROJECTS.splice(0, T.PROJECTS.length, ...s.tech.map(projectRow), ...rest);
+  }
   const text = s.text || {};
   Object.keys(text).forEach((key) => {
     if (own(T.I18N, key)) setPair(T.I18N, [key], text[key]);
@@ -2635,7 +2664,7 @@ const serviceRings = (() => {
      what is on screen. */
   function itemLabel(id, it, i, total) {
     if (it.project !== undefined) {
-      const p = PROJECTS[it.project];
+      const p = PROJECTS.find((x) => x.id === it.project);
       if (p) return p[lang];
     }
     const sub = (SUBCATS[id] || []).find((x) => x.id === it.sub);
@@ -3089,7 +3118,7 @@ const serviceRings = (() => {
       return sub.desc[lang];
     }
     if (it.project !== undefined) {
-      const p = PROJECTS[it.project];
+      const p = PROJECTS.find((x) => x.id === it.project);
       return p ? p.desc[lang] : "";
     }
     return "";
@@ -4239,10 +4268,27 @@ let openCat = "all";
    ⚠️ It was a 160px square crop of screenshot 1, drawn into a tile ~270px wide
    at a different aspect — upscaled AND showing a fragment of a page rather
    than whose page it is. That is the "low quality covers" the agency raised on
-   2026-08-23. Both files are derived, not stored per project: the name is the
-   first shot's, so there is nothing extra to keep in step. */
+   2026-08-23. For the built-in profiles both files are derived from the cover:
+   `<name>-cover.webp` is the square the sheet shows, `<name>-card.webp` the
+   1.6 tile. An uploaded cover (an R2 key, admin/tech/…) is one file, cropped
+   into the tile by the CSS. No cover: the first screenshot, else the grey swatch. */
+const TECH_ORIGIN = "https://media.aliphcreative.com/";
+const TECH_BLANK = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3' preserveAspectRatio='none'%3E%3Crect width='4' height='3' fill='%23c6c5ba'/%3E%3C/svg%3E";
+/* An image ref as a URL. `variant` ("card" | "t") picks a derived file of a
+   site path; an R2 upload has only itself. */
+const techImg = (ref, variant) => {
+  if (!ref) return "";
+  if (ref.charAt(0) === "/") {
+    const path = ref.slice(1);
+    if (variant === "card") return path.replace(/-cover\.webp$/, "-card.webp");
+    if (variant === "t") return path.replace(/\.webp$/, "-t.webp");
+    return path;
+  }
+  return TECH_ORIGIN + ref;
+};
 const coverOf = (p) =>
-  "assets/shots/" + p.profile.shots[0].replace(/-\d+$/, "-card") + ".webp";
+  p.profile.cover ? techImg(p.profile.cover, "card")
+    : p.profile.shots.length ? techImg(p.profile.shots[0]) : TECH_BLANK;
 
 /* The client logos strip above the archive. The Worker writes it into /library
    (worker/src/render/logos.ts) when logos are published, so its height is
@@ -4344,15 +4390,15 @@ function renderLibrary() {
       { id: "videos", ar: "فيديوهات", en: "Videos", of: (r) => !!(r.m && r.m.v) },
       { id: "photos", ar: "صور", en: "Photos", of: (r) => !!(r.m && !r.m.v) },
     ],
+    /* One run per profile type (the dashboard's Type), in this order. The
+       words match TECH_TYPES in worker/src/shared/regions.mjs, which heads the
+       same runs in the @static archive. */
     tech: [
-      {
-        id: "sites", ar: "مواقع", en: "Websites",
-        of: (r) => !!(r.p && r.p.profile.kind === "site")
-      },
-      {
-        id: "apps", ar: "تطبيقات", en: "Apps",
-        of: (r) => !!(r.p && r.p.profile.kind === "app")
-      },
+      { id: "sites", ar: "مواقع", en: "Websites", of: (r) => !!(r.p && r.p.profile.kind === "site") },
+      { id: "apps", ar: "تطبيقات", en: "Apps", of: (r) => !!(r.p && r.p.profile.kind === "app") },
+      { id: "portfolios", ar: "معارض أعمال", en: "Portfolios", of: (r) => !!(r.p && r.p.profile.kind === "portfolio") },
+      { id: "systems", ar: "أنظمة", en: "Systems", of: (r) => !!(r.p && r.p.profile.kind === "system") },
+      { id: "other", ar: "أعمال أخرى", en: "Other work", of: (r) => !!(r.p && r.p.profile.kind === "other") },
     ],
   };
 
@@ -4366,6 +4412,9 @@ function renderLibrary() {
           p, at: PROJECTS.indexOf(p)
         }))
       : [];
+    /* The Tech panel keeps the dashboard's order (PROJECTS order), ahead of
+       any tech media; the mixed `all` run places a profile by its date. */
+    if (catId === "tech") return [...projects, ...media.sort(byNewest)];
     return [...media, ...projects].sort(byNewest);
   };
 
@@ -4387,10 +4436,10 @@ function renderLibrary() {
         return `
       <figure class="tile has-profile" data-project="${row.at}" role="button" tabindex="0">
         <div class="tile-img" style="aspect-ratio:1.6">
-          <img src="${coverOf(p)}" alt="${p[lang]}" loading="lazy" decoding="async">
+          <img src="${escHTML(coverOf(p))}" alt="${escHTML(p[lang])}" loading="lazy" decoding="async">
           <span class="tile-open" aria-hidden="true">${I18N.pfOpen[lang]}</span>
         </div>
-        <figcaption><span>${p[lang]}</span><span class="t-date">${fmtDate(p.date)}</span></figcaption>
+        <figcaption><span>${escHTML(p[lang])}</span><span class="t-date">${fmtDate(p.date)}</span></figcaption>
       </figure>`;
       }
 
@@ -4575,14 +4624,15 @@ const projectSheet = (() => {
      `-t` is the 400x250 thumb beside the 1600x1000 plate. Both are cut to the
      sheet's own aspect ratios by resources/derive_shots.py, so nothing here
      needs a width or a height — the CSS already states them. */
-  const shotSrc = (id, thumb) =>
-    "assets/shots/" + id + (thumb ? "-t" : "") + ".webp";
+  const shotSrc = (ref, thumb) => techImg(ref, thumb ? "t" : "");
 
-  /* The square version of the same logo card the tile shows. */
-  const coverSrc = (shots) => shotSrc(shots[0].replace(/-\d+$/, "-cover"));
+  /* The square version of the same logo card the tile shows (an upload: the
+     cover itself; none: the first screenshot, else the swatch). */
+  const coverSrc = (pr) => (pr.cover ? techImg(pr.cover) : pr.shots.length ? techImg(pr.shots[0]) : TECH_BLANK);
 
   function paintShot(i) {
     const shots = current.profile.shots;
+    if (!shots.length) { shot.src = coverSrc(current.profile); return; }
     shotIdx = ((i % shots.length) + shots.length) % shots.length;
     shot.src = shotSrc(shots[shotIdx]);
     thumbs.querySelectorAll("button").forEach((b, n) =>
@@ -4595,7 +4645,7 @@ const projectSheet = (() => {
 
   function paint() {
     const p = current, pr = p.profile;
-    el("sheetCover").src = coverSrc(pr.shots);
+    el("sheetCover").src = coverSrc(pr);
     el("sheetTitle").textContent = p[lang];
     el("sheetTagline").textContent = pr.tagline[lang];
     el("sheetAboutK").textContent = I18N.pfAbout[lang];
@@ -4605,7 +4655,7 @@ const projectSheet = (() => {
 
     thumbs.innerHTML = pr.shots.map((s, i) => `
       <button type="button" data-shot="${i}" aria-label="${I18N.pfShots[lang]} ${num(i + 1)}">
-        <img src="${shotSrc(s, true)}" alt="" loading="lazy">
+        <img src="${escHTML(shotSrc(s, true))}" alt="" loading="lazy">
       </button>`).join("");
 
     /* The work is live, so the button leaves the site rather than framing it.
@@ -5199,7 +5249,7 @@ if (document.fonts && document.fonts.ready) {
    window.aliphEdit = { tag, apply, read, refit, lang }. ───────────────────────────── */
 if (document.documentElement.dataset.editMode === "1") {
   const squash = (v) => String(v).replace(/\s+/g, " ").trim();
-  const TABLES = { I18N, SUBCATS, PROJECTS, TESTIMONIALS, MEDIA };
+  const TABLES = { I18N, SUBCATS, TESTIMONIALS, MEDIA };
 
   /* normalised text → key, for the language on screen. First key wins. */
   function valueIndex() {
@@ -5214,11 +5264,7 @@ if (document.documentElement.dataset.editMode === "1") {
       put(`subcat.${svc}.${s.id}.desc`, s.desc);
       put(`subcat.${svc}.${s.id}.descShort`, s.descShort);
     }));
-    PROJECTS.forEach((p, i) => {
-      put(`project.${i}.name`, p);
-      put(`project.${i}.desc`, p.desc);
-      if (p.profile) { put(`project.${i}.tagline`, p.profile.tagline); put(`project.${i}.body`, p.profile.body); }
-    });
+    /* the Tech solutions profiles are edited in the dashboard (Media), not here */
     TESTIMONIALS.forEach((t, i) => ["name", "business", "quote"].forEach((f) => put(`testimonial.${i}.${f}`, t[f])));
     return map;
   }
