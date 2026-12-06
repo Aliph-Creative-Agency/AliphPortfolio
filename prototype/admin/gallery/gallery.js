@@ -1,7 +1,11 @@
 // Admin gallery grid (G-03). Reads GET /api/admin/gallery and draws every
-// item filed the way /library files it: design -> "Digital Ads"; photo ->
-// Videos / Photos. Each tile carries its SUBCATS `sub` as a chip ("unfiled"
-// when none). Read-only here; the add / drawer / ring tasks build on the
+// item filed in sections: design -> Logos / Printables / Digital ads (by the
+// piece's SUBCATS `sub`; unfiled and posters are digital ads); photo ->
+// Films / Photos. Each tile carries its `sub` as a chip ("unfiled" when none).
+// The three design sections are ONE library run (/library files every design
+// piece under Digital Ads, and POST /api/admin/gallery/order takes the whole
+// run as sub "ads"): `api` names that run, and orderItems() puts a section's
+// new order back into the places its pieces hold in it. Read-only here; the add / drawer / ring tasks build on the
 // state and render() exported here (also on window.gallery).
 //
 // "deleted" means two things (leader's note):
@@ -9,7 +13,11 @@
 //   default/override  -> "revert to default" staged   -> badge "revert staged", NOT struck
 
 const RUNS = {
-  design: [{ id: "ads", en: "Designs", desc: "Digital ads, logos and printed work.", of: () => true }],
+  design: [
+    { id: "logos", api: "ads", en: "Logos", desc: "Logo design work.", of: (it) => it.sub === "logos" },
+    { id: "print", api: "ads", en: "Printables", desc: "Menus, cards, flyers and other printed work.", of: (it) => it.sub === "print" },
+    { id: "ads", api: "ads", en: "Digital ads", desc: "Ads and posts, and any design without a sub-category.", of: () => true },
+  ],
   photo: [
     { id: "videos", en: "Films", desc: "Reels and films. The first frame is the cover.", of: (it) => it.video },
     { id: "photos", en: "Photos", desc: "Product, event and place photography.", of: (it) => !it.video },
@@ -49,6 +57,32 @@ export function byOrder(a, b) {
   if (sa !== null && sb !== null && sa !== sb) return sa - sb;
   if ((sa === null) !== (sb === null)) return sa === null ? 1 : -1;
   return (b.date || "").localeCompare(a.date || "") || a.id.localeCompare(b.id);
+}
+
+const gone = (it) => it.kind === "upload" && it.deleted;
+
+/** The pieces a library run claims, first section wins (the grid's own filing). */
+function claimedBy(cat, api) {
+  const out = [], claimed = new Set();
+  for (const run of RUNS[cat] || []) {
+    for (const it of state.items) {
+      if (it.cat !== cat || claimed.has(it.id) || !run.of(it)) continue;
+      claimed.add(it.id);
+      if ((run.api || run.id) === api && !gone(it)) out.push(it);
+    }
+  }
+  return out;
+}
+
+/** {sub, ids} for POST /api/admin/gallery/order when section `run` of `cat` is saved in the order `ids`.
+ *  A section that is part of a bigger run (design) sends the whole run: the pieces of the other sections
+ *  keep their places, this section's pieces fill the places they held, in the new order. */
+export function orderItems(cat, run, ids) {
+  const def = (RUNS[cat] || []).find((r) => r.id === run);
+  if (!def || !def.api) return { sub: run, ids };
+  const mine = new Set(ids);
+  const next = ids[Symbol.iterator]();
+  return { sub: def.api, ids: claimedBy(cat, def.api).sort(byOrder).map((it) => (mine.has(it.id) ? next.next().value : it.id)) };
 }
 
 /** Every category drawn as sections, one after another: design, photo, then any other (not tech) that has items. */
@@ -119,6 +153,7 @@ export function render() {
       } else rows.sort(byOrder);
       const sec = el("section", "adm-run adm-panel");
       sec.dataset.run = run.id;
+      if (run.api) sec.dataset.api = run.api;
       sec.dataset.cat = cat;
       sec.id = "run-" + run.id;
       const head = el("div", "adm-phead");
@@ -148,7 +183,7 @@ function drawChips(runs) {
   const nav = $("chips");
   nav.textContent = "";
   const logos = document.querySelectorAll("#logos-list > li").length;
-  const all = [{ href: "#logos", text: "Logos", n: logos }, ...runs, { href: "#tech", text: "Tech solutions" }, { href: "#m-ring", text: "Home ring" }];
+  const all = [{ href: "#logos", text: "Client logos", n: logos }, ...runs, { href: "#tech", text: "Tech solutions" }, { href: "#m-ring", text: "Home ring" }];
   for (const c of all) {
     const a = el("a", "", c.text);
     a.href = c.href;

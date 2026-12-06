@@ -1,6 +1,9 @@
 // Admin gallery: library order inside one sub (G-06b). A sub here is a grid
-// section = a /library run (design: Designs; photo: Films / Photos), the
-// unit POST /api/admin/gallery/order takes. "Reorder" on a section works on a
+// section (design: Logos / Printables / Digital ads; photo: Films / Photos).
+// Films and Photos are each a /library run, the unit POST
+// /api/admin/gallery/order takes; the three design sections are parts of one
+// run ("ads"), so their Save sends the whole run with only that section's
+// pieces moved among their own places (gallery.js orderItems). "Reorder" on a section works on a
 // local copy of its order (state.order, drawn by gallery.js render()):
 //   pointer  drag a tile onto another (desktop)
 //   buttons  Earlier / Later under each tile (phone: no drag needed)
@@ -11,7 +14,7 @@
 //               sub (an upload staged for deletion is not one)
 // 409 -> the grid reloads and a toast says so. While a section is being
 // reordered its tiles do not open the drawer and search is off.
-import { state, render, load, fileName } from "./gallery.js";
+import { state, render, load, fileName, orderItems } from "./gallery.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => {
@@ -21,7 +24,7 @@ const el = (tag, cls, text) => {
   return n;
 };
 
-const RUN_LABEL = { ads: "Designs", videos: "Films", photos: "Photos" };
+const RUN_LABEL = { logos: "Logos", print: "Printables", ads: "Digital ads", videos: "Films", photos: "Photos" };
 const gone = (it) => it.kind === "upload" && it.deleted;
 const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
@@ -79,12 +82,13 @@ async function save() {
   const o = state.order;
   const byId = new Map(state.items.map((it) => [it.id, it]));
   busy = true; msg = { text: "Saving…", kind: "" }; render();
+  const send = orderItems(o.cat, o.run, o.ids);
   let r, j;
   try {
     r = await fetch("/api/admin/gallery/order", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ cat: o.cat, sub: o.run, items: o.ids.map((id) => ({ id, rev: byId.get(id).rev })) }),
+      body: JSON.stringify({ cat: o.cat, sub: send.sub, items: send.ids.map((id) => ({ id, rev: byId.get(id).rev })) }),
     });
     j = await r.json().catch(() => ({}));
   } catch {
