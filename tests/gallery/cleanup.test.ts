@@ -185,7 +185,7 @@ describe("revisions (leader fix, relay #7)", () => {
     const old = await obj("gggggg-past.webp");
     const orphan = await obj("hhhhhh-orphan.webp");
     const { id } = (await env.DB.prepare("SELECT coalesce(max(id), 0) + 1 AS id FROM revisions").first<{ id: number }>())!;
-    const snap = { rev: id, text: {}, slots: { "about.media.2": { src: URL_OF(old) } }, gallery: [], rings: {}, clients: [] };
+    const snap = { rev: id, text: {}, slots: { "about.media.2": { src: URL_OF(old) } }, gallery: [], rings: {} };
     await env.DB.prepare("INSERT INTO revisions (id, published_by, snapshot_json) VALUES (?, ?, ?)")
       .bind(id, ADMIN, JSON.stringify(snap))
       .run();

@@ -47,7 +47,7 @@ let base: number;
 
 beforeEach(async () => {
   await db().batch(
-    ["text_values", "slot_values", "gallery_items", "ring_picks", "clients"].map((t) => db().prepare(`DELETE FROM ${t}`)),
+    ["text_values", "slot_values", "gallery_items", "ring_picks", "logos"].map((t) => db().prepare(`DELETE FROM ${t}`)),
   );
   base = (await one<{ m: number }>("SELECT coalesce(max(id), 0) AS m FROM revisions"))!.m;
   await run("UPDATE meta SET v = ? WHERE k = 'publish_rev'", String(base));
@@ -55,7 +55,7 @@ beforeEach(async () => {
   await run(
     "INSERT INTO revisions (id, published_by, snapshot_json) VALUES (?1, 'a@b.c', ?2)",
     base + 1,
-    JSON.stringify({ rev: base + 1, text: {}, slots: {}, gallery: [], rings: {}, clients: [] }),
+    JSON.stringify({ rev: base + 1, text: {}, slots: {}, gallery: [], rings: {} }),
   );
   base += 1;
   await run("UPDATE meta SET v = ? WHERE k = 'publish_rev'", String(base));
@@ -138,7 +138,7 @@ describe("POST /api/admin/revisions/:id/restore", () => {
     await run(
       "INSERT INTO revisions (id, published_by, snapshot_json) VALUES (?1, 'a@b.c', ?2)",
       base + 1,
-      JSON.stringify({ rev: base + 1, text: { hero1: { ar: "صالح" }, goneKey: { ar: "x" } }, slots: {}, gallery: [], rings: {}, clients: [] }),
+      JSON.stringify({ rev: base + 1, text: { hero1: { ar: "صالح" }, goneKey: { ar: "x" } }, slots: {}, gallery: [], rings: {} }),
     );
     await run("UPDATE meta SET v = ? WHERE k = 'publish_rev'", String(base + 1));
     const res = await post(`/api/admin/revisions/${base + 1}/restore`);
@@ -147,19 +147,19 @@ describe("POST /api/admin/revisions/:id/restore", () => {
   });
 });
 
-describe("restore: gallery / rings / clients (E-07b)", () => {
+describe("restore: gallery / rings / logos (E-07b)", () => {
   const BY = "a@b.c";
   const galleryRow = (
     id: string,
-    cols: { src?: string; cat?: string; sub?: string; ratio?: number; alt_en?: string; client_id?: string; hidden?: number; sort?: number },
+    cols: { src?: string; cat?: string; sub?: string; ratio?: number; alt_en?: string; hidden?: number; sort?: number },
   ) =>
     run(
-      `INSERT INTO gallery_items (id, src, cat, sub, ratio, alt_en, client_id, hidden, sort, updated_by)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
-       ON CONFLICT (id) DO UPDATE SET src = ?2, cat = ?3, sub = ?4, ratio = ?5, alt_en = ?6, client_id = ?7, hidden = ?8,
-         sort = ?9, state = 'active', rev = rev + 1`,
+      `INSERT INTO gallery_items (id, src, cat, sub, ratio, alt_en, hidden, sort, updated_by)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+       ON CONFLICT (id) DO UPDATE SET src = ?2, cat = ?3, sub = ?4, ratio = ?5, alt_en = ?6, hidden = ?7,
+         sort = ?8, state = 'active', rev = rev + 1`,
       id, cols.src ?? null, cols.cat ?? null, cols.sub ?? null, cols.ratio ?? null, cols.alt_en ?? null,
-      cols.client_id ?? null, cols.hidden ?? 0, cols.sort ?? null, BY,
+      cols.hidden ?? 0, cols.sort ?? null, BY,
     );
   const ring = (service: string, ids: string[] | null) =>
     run(
@@ -167,33 +167,36 @@ describe("restore: gallery / rings / clients (E-07b)", () => {
        ON CONFLICT (service) DO UPDATE SET item_ids_json = ?2, state = ?3, rev = rev + 1`,
       service, JSON.stringify(ids ?? ["x"]), ids ? "active" : "deleted", BY,
     );
-  const client = (id: string, ar: string, en: string, state = "active") =>
+  const logo = (id: string, position: number, state = "active") =>
     run(
-      `INSERT INTO clients (id, name_ar, name_en, state, updated_by) VALUES (?1, ?2, ?3, ?4, ?5)
-       ON CONFLICT (id) DO UPDATE SET name_ar = ?2, name_en = ?3, state = ?4, rev = rev + 1`,
-      id, ar, en, state, BY,
+      `INSERT INTO logos (id, key, w, h, position, state, created_by, updated_by) VALUES (?1, ?2, 40, 20, ?3, ?4, ?5, ?5)
+       ON CONFLICT (id) DO UPDATE SET position = ?3, state = ?4, rev = rev + 1`,
+      id, `admin/logos/${id}.png`, position, state, BY,
     );
-  const media = (s: { gallery: unknown; rings: unknown; clients: unknown }) => ({ gallery: s.gallery, rings: s.rings, clients: s.clients });
+  const media = (s: { gallery: unknown; rings: unknown; logos?: unknown }) => ({ gallery: s.gallery, rings: s.rings, logos: s.logos });
 
-  it("a revision's uploads, overrides, rings and clients come back after later edits and removals", async () => {
-    await client("c1", "عميل", "Client one");
-    await galleryRow("up-1", { src: "https://media.aliphcreative.com/img/up-1.webp", cat: "design", sub: "logos", ratio: 1.5, alt_en: "A logo", client_id: "c1", sort: 2 });
+  it("a revision's uploads, overrides, rings and logos come back after later edits and removals", async () => {
+    await logo("l-1", 0);
+    await logo("l-2", 1);
+    await galleryRow("up-1", { src: "https://media.aliphcreative.com/img/up-1.webp", cat: "design", sub: "logos", ratio: 1.5, alt_en: "A logo", sort: 2 });
     await galleryRow("design-haqqak-1.webp", { hidden: 1, sort: 1 });
     await ring("design", ["up-1", "design-grillit-1.webp"]);
     await ring("photo", ["reels-alif-tuktuk.webp"]);
     const r1 = await publish();
     const snap1 = media(await readSnapshot(db(), "published"));
     expect((snap1.gallery as unknown[]).length).toBe(2);
+    expect((snap1.logos as { id: string }[]).map((l) => l.id)).toEqual(["l-1", "l-2"]);
 
-    // later: change the upload, drop the override, add another upload, re-pick / reset rings, retire + add clients
-    await client("c2", "آخر", "Other");
-    await galleryRow("up-1", { src: "https://media.aliphcreative.com/img/up-1b.webp", cat: "design", ratio: 2, client_id: "c2" });
+    // later: change the upload, drop the override, add another upload, re-pick / reset rings, reorder, retire + add logos
+    await logo("l-2", 0);
+    await logo("l-3", 1);
+    await galleryRow("up-1", { src: "https://media.aliphcreative.com/img/up-1b.webp", cat: "design", ratio: 2 });
     await run("UPDATE gallery_items SET state = 'deleted', rev = rev + 1 WHERE id = 'design-haqqak-1.webp'");
     await galleryRow("up-2", { src: "assets/media/x.webp", cat: "photo" });
     await ring("design", ["design-grillit-2.webp"]);
     await ring("photo", null);
     await ring("tech", ["al-baydar-cover"]);
-    await client("c1", "عميل", "Client one", "deleted");
+    await logo("l-1", 0, "deleted");
     await publish();
     const live2 = media(await readSnapshot(db(), "published"));
     const before = (await readSnapshot(db(), "draft")).locks!;
@@ -208,10 +211,10 @@ describe("restore: gallery / rings / clients (E-07b)", () => {
     // every touched row moved its lock; rows absent from the snapshot are staged removals, not gone
     for (const id of ["up-1", "design-haqqak-1.webp", "up-2"]) expect(draft.locks!.gallery[id]).toBe(before.gallery[id] + 1);
     for (const s of ["design", "photo", "tech"]) expect(draft.locks!.rings[s]).toBe(before.rings[s] + 1);
-    for (const c of ["c1", "c2"]) expect(draft.locks!.clients[c]).toBe(before.clients[c] + 1);
+    for (const c of ["l-1", "l-2", "l-3"]) expect(draft.locks!.logos[c]).toBe(before.logos[c] + 1);
     expect(await one("SELECT state FROM gallery_items WHERE id = 'up-2'")).toEqual({ state: "deleted" });
     expect(await one("SELECT state FROM ring_picks WHERE service = 'tech'")).toEqual({ state: "deleted" });
-    expect(await one("SELECT state FROM clients WHERE id = 'c2'")).toEqual({ state: "deleted" });
+    expect(await one("SELECT state FROM logos WHERE id = 'l-3'")).toEqual({ state: "deleted" });
 
     // restoring the same revision again writes nothing
     await post(`/api/admin/revisions/${r1}/restore`);
@@ -221,7 +224,7 @@ describe("restore: gallery / rings / clients (E-07b)", () => {
     expect(media(await readSnapshot(db(), "published"))).toEqual(snap1);
   });
 
-  it("an item, ring or client the rules no longer accept is skipped (staged as removed)", async () => {
+  it("an item, ring or logo the rules no longer accept is skipped (staged as removed)", async () => {
     await galleryRow("up-1", { src: "assets/media/x.webp", cat: "design" });
     await ring("design", ["design-grillit-1.webp"]);
     await run(
@@ -233,16 +236,15 @@ describe("restore: gallery / rings / clients (E-07b)", () => {
         slots: {},
         gallery: [{ id: "up-ok", src: "assets/media/y.webp", cat: "photo" }, { id: "bad", src: "javascript:x", cat: "design" }],
         rings: { photo: ["up-ok", "reels-alif-tuktuk.webp"], design: ["no-such-item"] },
-        clients: [{ id: "c1", name: { ar: "<b>", en: "x" } }],
+        logos: [{ id: "l1", key: "admin/logos/x.svg", w: 1, h: 1 }],
       }),
     );
     await run("UPDATE meta SET v = ? WHERE k = 'publish_rev'", String(base + 1));
     const res = await post(`/api/admin/revisions/${base + 1}/restore`);
-    expect(await res.json()).toEqual({ restored: base + 1, skipped: ["client:c1", "gallery:bad", "ring:design"] });
+    expect(await res.json()).toEqual({ restored: base + 1, skipped: ["logo:l1", "gallery:bad", "ring:design"] });
     expect(media(await readSnapshot(db(), "draft"))).toEqual({
       gallery: [{ id: "up-ok", src: "assets/media/y.webp", cat: "photo" }],
       rings: { photo: ["up-ok", "reels-alif-tuktuk.webp"] },
-      clients: [],
     });
     expect(await one("SELECT state FROM gallery_items WHERE id = 'up-1'")).toEqual({ state: "deleted" });
   });

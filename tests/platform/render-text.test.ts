@@ -28,7 +28,7 @@ const BLOB_OPEN = '<script type="application/json" id="aliph-content">';
 
 beforeEach(async () => {
   await db().batch(
-    ["text_values", "slot_values", "gallery_items", "ring_picks", "clients"].map((t) => db().prepare(`DELETE FROM ${t}`)),
+    ["text_values", "slot_values", "gallery_items", "ring_picks", "logos"].map((t) => db().prepare(`DELETE FROM ${t}`)),
   );
   await run("UPDATE meta SET v = '0' WHERE k = 'publish_rev'");
 });

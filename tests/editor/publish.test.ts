@@ -49,7 +49,7 @@ let auditFrom: number;
 
 beforeEach(async () => {
   await db().batch(
-    ["text_values", "slot_values", "gallery_items", "ring_picks", "clients"].map((t) => db().prepare(`DELETE FROM ${t}`)),
+    ["text_values", "slot_values", "gallery_items", "ring_picks", "logos"].map((t) => db().prepare(`DELETE FROM ${t}`)),
   );
   // revisions and audit are append-only: carry on from the last rev / id.
   base = (await one<{ m: number }>("SELECT coalesce(max(id), 0) AS m FROM revisions"))!.m;
@@ -192,9 +192,9 @@ describe("POST /api/admin/discard", () => {
     expect((await put("heroPara", "ar", "قديم", locksBefore.heroPara.ar)).status).toBe(409);
   });
 
-  it("gallery, rings and clients drafts go too; the published snapshot is identical before and after", async () => {
-    // live: one upload, a ring pick, a client
-    await run("INSERT INTO clients (id, name_ar, name_en, updated_by) VALUES ('c-live', 'عميل', 'Live client', 'a@b.c')");
+  it("gallery, rings and logos drafts go too; the published snapshot is identical before and after", async () => {
+    // live: one upload, a ring pick, a logo
+    await run("INSERT INTO logos (id, key, w, h, position, created_by, updated_by) VALUES ('l-live', 'admin/logos/l-live.png', 8, 8, 0, 'a@b.c', 'a@b.c')");
     await run("INSERT INTO gallery_items (id, src, cat, updated_by) VALUES ('up-live', 'assets/media/l.webp', 'photo', 'a@b.c')");
     await run("INSERT INTO ring_picks (service, item_ids_json, updated_by) VALUES ('photo', '[\"up-live\"]', 'a@b.c')");
     await post("/api/admin/publish", { token: (await changes()).token });
@@ -202,11 +202,11 @@ describe("POST /api/admin/discard", () => {
     const before = await snapshot();
     const draftBefore = await draft();
 
-    // draft: a hidden default, a new upload, an edited live upload, a new client, a ring change
+    // draft: a hidden default, a new upload, an edited live upload, a new logo, a ring change
     await run("INSERT INTO gallery_items (id, hidden, updated_by) VALUES ('" + HIDDEN_DEFAULT + "', 1, 'a@b.c')");
     await run("INSERT INTO gallery_items (id, src, cat, updated_by) VALUES ('up-new', 'assets/media/n.webp', 'design', 'a@b.c')");
     await run("UPDATE gallery_items SET src = 'assets/media/edited.webp', rev = rev + 1 WHERE id = 'up-live'");
-    await run("INSERT INTO clients (id, name_ar, name_en, updated_by) VALUES ('c-new', 'جديد', 'New client', 'a@b.c')");
+    await run("INSERT INTO logos (id, key, w, h, position, created_by, updated_by) VALUES ('l-new', 'admin/logos/l-new.png', 8, 8, 1, 'a@b.c', 'a@b.c')");
     await run("UPDATE ring_picks SET item_ids_json = '[]', rev = rev + 1 WHERE service = 'photo'");
     expect((await changes()).changes.length).toBeGreaterThanOrEqual(4);
 
@@ -218,7 +218,7 @@ describe("POST /api/admin/discard", () => {
     expect(await snapshot()).toBe(before);
     const detail = JSON.parse((await one<{ detail: string }>("SELECT detail FROM audit WHERE action = 'discard' ORDER BY id DESC"))!.detail);
     expect(detail.gallery).toEqual(expect.arrayContaining(["up-new", "up-live", HIDDEN_DEFAULT]));
-    expect(detail.clients).toContain("c-new");
+    expect(detail.logos).toContain("l-new");
   });
 
   it("a stale token → 409 and nothing changes", async () => {

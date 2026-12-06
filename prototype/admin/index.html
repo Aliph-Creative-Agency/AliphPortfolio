@@ -41,7 +41,7 @@
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (j) {
       if (!j || !j.changes) return;
-      var g = j.changes.filter(function (c) { return c.section === "gallery" || c.section === "clients"; }).length;
+      var g = j.changes.filter(function (c) { return c.section === "gallery" || c.section === "logos"; }).length;
       n.textContent = String(j.changes.length) + (g ? " (gallery " + g + ")" : "");
       box.setAttribute("data-count", String(j.changes.length));
     })

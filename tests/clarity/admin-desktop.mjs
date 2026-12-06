@@ -1,6 +1,6 @@
 // Admin on a desktop screen (1600x900) after the round-2 fixes:
 //   - the admin type is big enough to read on a PC (dashboard, gallery, editor chrome), and the phone sizes stay;
-//   - the gallery's sections come in the order Add files, Clients, the pictures (tabs + grid), Ring picks, Unused files;
+//   - the gallery's sections come in the order Add files, Client logos, the pictures (tabs + grid), Ring picks, Unused files;
 //   - on /admin/edit/about a clipping's caption opens the TEXT editor (cap1..cap3), the picture still opens the
 //     picture drawer, and neither opens the site's lightbox.
 //   PORT=8787 node tests/clarity/admin-desktop.mjs                          WebKit (the QA harness's exe)
@@ -74,12 +74,12 @@ async function order() {
     await page.waitForSelector(".adm-ring-box");
     // in the order they are on the screen, top to bottom
     const seen = await page.evaluate(() => [
-      ["add", ".adm-add"], ["clients", "#clients"], ["pictures", "#tabs"], ["grid", "#grid"], ["rings", "#rings"], ["unused", ".adm-clean"],
+      ["add", ".adm-add"], ["logos", "#logos"], ["pictures", "#tabs"], ["grid", "#grid"], ["rings", "#rings"], ["unused", ".adm-clean"],
     ].map(([n, s]) => [n, document.querySelector(s).getBoundingClientRect().top + scrollY]).sort((a, b) => a[1] - b[1]).map((x) => x[0]));
-    const want = ["add", "clients", "pictures", "grid", "rings", "unused"];
-    check(`${L} ${phone ? "phone" : "PC"} gallery order: Add files, Clients, pictures, Ring picks, Unused files`, JSON.stringify(seen) === JSON.stringify(want), seen.join(" > "));
+    const want = ["add", "logos", "pictures", "grid", "rings", "unused"];
+    check(`${L} ${phone ? "phone" : "PC"} gallery order: Add files, Client logos, pictures, Ring picks, Unused files`, JSON.stringify(seen) === JSON.stringify(want), seen.join(" > "));
     // the screen order is the document order too (keyboard and screen readers follow it)
-    const dom = await page.evaluate(() => [".adm-add", "#clients", "#tabs", "#grid", "#rings", ".adm-clean"].map((s) => document.querySelector(s))
+    const dom = await page.evaluate(() => [".adm-add", "#logos", "#tabs", "#grid", "#rings", ".adm-clean"].map((s) => document.querySelector(s))
       .every((e, i, a) => i === 0 || (a[i - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)));
     check(`${L} ${phone ? "phone" : "PC"} gallery: the document order matches`, dom);
     await ctx.close();

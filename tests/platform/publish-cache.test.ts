@@ -57,7 +57,7 @@ beforeEach(async () => {
   resetContentCache();
   vi.restoreAllMocks();
   await db().batch(
-    ["text_values", "slot_values", "gallery_items", "ring_picks", "clients"].map((t) => db().prepare(`DELETE FROM ${t}`)),
+    ["text_values", "slot_values", "gallery_items", "ring_picks", "logos"].map((t) => db().prepare(`DELETE FROM ${t}`)),
   );
   // revisions is append-only: the store carries on from the last rev it has.
   base = (await one<{ m: number }>("SELECT coalesce(max(id), 0) AS m FROM revisions"))!.m;
@@ -71,10 +71,10 @@ describe("publish(db, by)", () => {
   it("copies every draft to published in one go, appends the revision and the audit row", async () => {
     await draftText("heroPara", "نص منشور");
     await run("INSERT INTO slot_values (slot, draft_json, updated_by) VALUES ('home.media.1', ?, ?)", '{"alt":{"ar":"بديل"}}', BY);
-    await run("INSERT INTO clients (id, name_ar, name_en, updated_by) VALUES ('c1', 'عميل', 'Client', ?)", BY);
+    await run("INSERT INTO logos (id, key, w, h, position, created_by, updated_by) VALUES ('l1', 'admin/logos/l1.png', 30, 12, 0, ?1, ?1)", BY);
     await run(
-      `INSERT INTO gallery_items (id, src, cat, ratio, sort, hidden, alt_ar, client_id, updated_by)
-       VALUES ('up-1', 'https://media.aliphcreative.com/a.webp', 'photo', 2.0, 1.5, 1, 'صورة', 'c1', ?)`,
+      `INSERT INTO gallery_items (id, src, cat, ratio, sort, hidden, alt_ar, updated_by)
+       VALUES ('up-1', 'https://media.aliphcreative.com/a.webp', 'photo', 2.0, 1.5, 1, 'صورة', ?)`,
       BY,
     );
     // removals staged in the draft, live until this publish
@@ -98,8 +98,8 @@ describe("publish(db, by)", () => {
     expect((await one<{ v: string }>("SELECT published_json AS v FROM gallery_items WHERE id = 'up-1'"))!.v).toBe(
       JSON.stringify(draft.gallery[0]),
     );
-    expect((await one<{ v: string }>("SELECT published_json AS v FROM clients WHERE id = 'c1'"))!.v).toBe(
-      JSON.stringify({ id: "c1", name: { ar: "عميل", en: "Client" } }),
+    expect((await one<{ v: string }>("SELECT published_json AS v FROM logos WHERE id = 'l1'"))!.v).toBe(
+      JSON.stringify({ id: "l1", key: "admin/logos/l1.png", w: 30, h: 12, position: 0 }),
     );
     expect(await one("SELECT published_json AS v FROM gallery_items WHERE id = 'gone'")).toEqual({ v: null });
     expect(await one("SELECT published_json AS v FROM ring_picks WHERE service = 'photo'")).toEqual({ v: null });

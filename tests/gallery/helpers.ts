@@ -42,7 +42,7 @@ export async function installAccess(): Promise<void> {
     return real(input, init);
   });
   await env.DB.batch(
-    ["text_values", "slot_values", "gallery_items", "ring_picks", "clients"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
+    ["text_values", "slot_values", "gallery_items", "ring_picks", "logos"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
   );
   await env.DB.prepare("UPDATE meta SET v = '0' WHERE k = 'publish_rev'").run();
   auditFloor = (await env.DB.prepare("SELECT coalesce(max(id), 0) AS m FROM audit").first<{ m: number }>())!.m;

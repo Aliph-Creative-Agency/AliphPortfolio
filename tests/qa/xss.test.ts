@@ -7,14 +7,14 @@
 //  - ACCEPTED (no < > "): entities, fullwidth brackets, U+2028/2029, U+202E,
 //    backticks, {{ }}, single-quote breakouts, scheme-looking text. These are
 //    written to every field they fit, published, and the four public views
-//    (/, /about, /library, /library?client=) are rendered by the real Worker.
+//    (/, /about, /library) are rendered by the real Worker.
 //    Each view must be structurally identical to the same view published with
 //    benign values (same element / <script> / on*= counts), carry no
 //    javascript:/data:/vbscript: url, keep the JSON island parseable with the
 //    vector inside it verbatim, and never emit the vector unescaped outside it.
-// URL fields (slot src/poster/preview, gallery src, client url) get their own
+// URL fields (slot src/poster/preview, gallery src) get their own
 // scheme table. Browser side: main.js's innerHTML sinks (renderLibrary fill,
-// client header/index, lightbox, about services) each parse a value ONCE, so an
+// lightbox, about services) each parse a value ONCE, so an
 // entity decodes to text and `&quot;` stays inside its quoted attribute; no
 // textContent -> innerHTML round trip exists (main.js:1712 rebuilds from text
 // nodes). The visitor browser runs (Q-16/Q-17) publish one entity vector too.
@@ -43,7 +43,7 @@ const TEXT_KEYS = [
 ].map(entry);
 const SLOT = "home.media.1";
 const MEDIA_ID = (defaults.MEDIA as { f: string }[])[0].f;
-const ALT_MAX = 300, NAME_MAX = 80, LINE_MAX = 120;
+const ALT_MAX = 300;
 
 // ── vectors ──────────────────────────────────────────────────────────
 const ACCEPTED: [string, string][] = [
@@ -87,21 +87,6 @@ async function setItem(fields: Record<string, unknown>) {
   if (r.status === 200) revs.set("item", ((await r.json()) as { item: { rev: number } }).item.rev);
   return r;
 }
-let clientId = "";
-async function setClient(body: Record<string, unknown>) {
-  if (!clientId) {
-    const r = await post("/api/admin/clients", body);
-    if (r.status === 201) {
-      const c = ((await r.json()) as { client: { id: string; rev: number } }).client;
-      clientId = c.id;
-      revs.set("client", c.rev);
-    }
-    return r;
-  }
-  const r = await put(`/api/admin/clients/${clientId}`, { ...body, rev: revs.get("client") });
-  if (r.status === 200) revs.set("client", ((await r.json()) as { client: { rev: number } }).client.rev);
-  return r;
-}
 async function publish() {
   const c = await call("/api/admin/changes");
   const { token } = (await c.json()) as { token: string };
@@ -124,18 +109,13 @@ async function writeEverywhere(v: string): Promise<number> {
     expect((await setSlotAlt(v, v)).status, "slot alt").toBe(200);
     n++;
   }
-  // client first, so the gallery item can point at it (the ?client= view)
-  const name = v.slice(0, NAME_MAX);
-  const r = await setClient({ name: { ar: name, en: name }, line: { ar: v.slice(0, LINE_MAX), en: v.slice(0, LINE_MAX) }, year: 2024 });
-  expect(r.status, "client").toBeLessThan(300);
-  n++;
-  expect((await setItem({ alt: { ar: v, en: v }, client: clientId })).status, "gallery item").toBe(200);
+  expect((await setItem({ alt: { ar: v, en: v } })).status, "gallery item").toBe(200);
   return n + 1;
 }
 
 // ── rendering + structural checks ────────────────────────────────────
 const ISLAND = /<script type="application\/json" id="aliph-content">([\s\S]*?)<\/script>/;
-const views = () => ["/", "/about", "/library", `/library?client=${encodeURIComponent(clientId)}`];
+const views = () => ["/", "/about", "/library"];
 
 type Shape = { tags: number; attrs: number; scripts: number; onAttrs: number; badUrls: string[]; amp2: number; ld: number };
 /* one start tag's attributes, the way an HTML tokenizer splits them (values
@@ -190,7 +170,6 @@ beforeEach(async () => {
   // (trigger): continue numbering after the last one so publish can insert.
   await env.DB.prepare("UPDATE meta SET v = (SELECT CAST(COALESCE(MAX(id), 0) AS TEXT) FROM revisions) WHERE k = 'publish_rev'").run();
   revs.clear();
-  clientId = "";
 });
 afterEach(uninstallAccess);
 
@@ -202,9 +181,6 @@ describe("Q-07 refused at the API (400, store unchanged)", () => {
       expect((await setSlotAlt(v, "ok")).status, "slot alt ar").toBe(400);
       expect((await setSlotAlt("ok", v)).status, "slot alt en").toBe(400);
       expect((await setItem({ alt: { ar: v } })).status, "gallery alt").toBe(400);
-      expect((await setClient({ name: { ar: v, en: "ok" } })).status, "client name.ar").toBe(400);
-      expect((await setClient({ name: { ar: "ok", en: v } })).status, "client name.en").toBe(400);
-      expect((await setClient({ name: { ar: "ok", en: "ok" }, line: { ar: v } })).status, "client line.ar").toBe(400);
       const after = await env.DB.prepare("SELECT COALESCE(MAX(id),0) AS n FROM audit").first<{ n: number }>();
       expect(after?.n, "no audit row = no write").toBe(before?.n);
       expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM text_values").first<{ n: number }>())?.n).toBe(0);
@@ -213,7 +189,6 @@ describe("Q-07 refused at the API (400, store unchanged)", () => {
 
   it("line break in a one-line field refused; in the richline accepted", async () => {
     expect((await setText("abLead", "en", "a\nb")).status).toBe(400);
-    expect((await setClient({ name: { ar: "a\nb", en: "x" } })).status).toBe(400);
     expect((await setText("heroPara", "en", "a\nb")).status).toBe(200);
   });
 
@@ -223,8 +198,6 @@ describe("Q-07 refused at the API (400, store unchanged)", () => {
     }
     expect((await setText("project.1.body", "en", "x".repeat(entry("project.1.body").max))).status).toBe(200);
     expect((await setSlotAlt("x".repeat(ALT_MAX + 1), "")).status).toBe(400);
-    expect((await setClient({ name: { ar: "x".repeat(NAME_MAX + 1), en: "x" } })).status).toBe(400);
-    expect((await setClient({ name: { ar: "x", en: "x" }, line: { en: "x".repeat(LINE_MAX + 1) } })).status).toBe(400);
     expect((await setText("abLead", "en", "x".repeat(100_000))).status).toBe(400);
   });
 });
@@ -250,21 +223,6 @@ describe("Q-07 url fields: scheme allow-list", () => {
       const r = await put("/api/admin/gallery/qa-up-1", { src: u, cat: "design", baseRev: 0 });
       expect(r.status, u).toBe(400);
     }
-  });
-  it("client url: https only, no credentials, < > \" percent-encoded", async () => {
-    for (const u of ["javascript:alert(1)", "JAVASCRIPT:alert(1)", "  javascript:alert(1)", "java\nscript:alert(1)",
-      "data:text/html,<script>alert(1)</script>", "vbscript:x", "http://evil.example", "//evil.example", "ftp://x",
-      "https://user:pw@evil.example", "https:evil", "https://" + "a".repeat(2100) + ".com"]) {
-      const r = await post("/api/admin/clients", { name: { ar: "ع", en: "c" }, url: u });
-      // "https:evil" parses to https://evil/ — allowed by the URL parser; anything accepted must be https
-      if (r.status === 201) {
-        const c = ((await r.json()) as { client: { url?: string } }).client;
-        expect(c.url ?? "", u).toMatch(/^https:\/\/[^@]*$/);
-      } else expect(r.status, u).toBe(400);
-    }
-    const r = await post("/api/admin/clients", { name: { ar: "ع", en: "c" }, url: "https://x.example/a\"b<c>d" });
-    expect(r.status).toBe(201);
-    expect(((await r.json()) as { client: { url: string } }).client.url).toBe("https://x.example/a%22b%3Cc%3Ed");
   });
 });
 

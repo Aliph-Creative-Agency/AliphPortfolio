@@ -116,41 +116,6 @@ body.adm {
 .adm-move .adm-x { flex: 1 1 0; min-inline-size: 0; }
 .adm-toast { position: fixed; inset-block-end: 1.6rem; inset-inline: 1.6rem; margin: 0 auto; max-inline-size: 48rem; box-sizing: border-box;
   padding: 1rem 1.4rem; background: var(--ink); color: var(--cream); z-index: 10; }
-/* clients panel (C-07, C-08) */
-.adm-clients { margin-block: 1.6rem; }
-.adm-chead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.6rem 1.2rem; }
-.adm-chead h2 { margin: 0; font: 1.8rem/1.2 var(--font-display); }
-.adm-chead h2 span { color: var(--ink-mute); font-size: 1.4rem; }
-.adm-cform { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 0.2rem 1.2rem; margin-block: 1rem; padding: 1rem 1.2rem; border: 1px solid var(--ink-faint); background: var(--cream-warm); }
-.adm-cform .adm-cform-note, .adm-cform .adm-dact { grid-column: 1 / -1; margin-block: 0; }
-.adm-clients-list { margin-block-start: 0.8rem; }
-.adm-client { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.5rem 0.8rem; background: var(--cream-warm); border: 1px solid var(--ink-faint); }
-.adm-client:has(.adm-cform) { display: block; padding: 0; border: 0; background: none; }
-.adm-mono { flex: none; display: grid; place-items: center; inline-size: 3.2rem; block-size: 3.2rem; background: var(--ink); color: var(--cream); font: 1.8rem/1 var(--font-display); }
-.adm-cnames { display: flex; flex-direction: column; flex: 1 1 14rem; min-inline-size: 0; }
-.adm-cname-en, .adm-cname-ar { overflow-wrap: anywhere; }
-.adm-cname-ar { color: var(--ink-mute); }
-.adm-ccount { color: var(--ink-mute); white-space: nowrap; }
-.adm-cact { display: flex; gap: 0.4rem; }
-.adm-cempty { color: var(--ink-mute); margin: 0.8rem 0; }
-.adm-cnew { inline-size: min(48rem, 94vw); max-inline-size: 94vw; box-sizing: border-box; }
-.adm-cnew::backdrop { background: rgba(15, 24, 32, 0.45); }
-.adm-cnew h2 { margin: 0; font: 1.8rem/1.2 var(--font-display); }
-.adm-cnew :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* bulk assign (C-10) */
-.adm-seltools { display: flex; justify-content: flex-end; margin-block: 0 0.8rem; }
-.adm-tick { position: absolute; inset-block-start: 0.5rem; inset-inline-end: 0.5rem; display: grid; place-items: center; inline-size: 2.4rem; block-size: 2.4rem;
-  background: var(--cream); border: 2px solid var(--ink); color: var(--cream); font-size: 1.6rem; line-height: 1; }
-.adm-tile[data-picked="1"] .adm-tick { background: var(--ink); }
-.adm-tile[data-picked="1"] { outline: 3px solid var(--accent); outline-offset: -3px; }
-.adm-tile[data-pickable="0"] { cursor: default; }
-.adm-tile[data-pickable="0"] .adm-pic { opacity: 0.35; }
-.adm-assignbar { position: fixed; inset-block-end: 0; inset-inline: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; box-sizing: border-box;
-  padding: 1rem 1.6rem; background: var(--cream); border-block-start: 2px solid var(--ink); }
-.adm-assignbar[hidden] { display: none; }
-.adm-assignbar .adm-sel { flex: 1 1 16rem; max-inline-size: 28rem; }
-.adm-assignbar .adm-dmsg { flex: 1 1 100%; margin: 0; }
-#grid[data-selecting="1"] { padding-block-end: 14rem; } /* room for the fixed bar */
 /* top bar: way back to the dashboard and editors, draft state, Publish (U-04) */
 .adm-topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; padding-block: 0.8rem; border-block-end: 2px solid var(--ink); }
 .adm-topbar a { display: inline-flex; align-items: center; min-block-size: 4.4rem; padding-inline: 0.8rem; color: var(--ink); }
@@ -172,7 +137,7 @@ body.adm {
 .adm-ring-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .adm-ring-box:not([open]) { padding-block: 0; }
 /* U-52: style.css's `* { margin: 0 }` drops the browser's centring of a modal dialog; put it back for the
-   small boxes (confirm, Publish, New client). The side drawers keep their own margins. */
+   small boxes (confirm, Publish). The side drawers keep their own margins. */
 .adm-confirm { margin: auto; max-block-size: calc(100dvh - 3.2rem); overflow: auto; box-sizing: border-box; }
 /* U-58: on the phone a ring pick is two even rows: picture, number and name; then Earlier / Later / Remove
    side by side. The ::before is the line break (flex order 1, full width). */
@@ -180,16 +145,6 @@ body.adm {
   .adm-pick::before { content: ""; order: 1; flex: 0 0 100%; block-size: 0; }
   .adm-pick > .adm-x { order: 2; flex: 1 1 0; }
   .adm-pick-name { flex: 1 1 0; }
-}
-/* U-44: on a touch screen the select tick looks as big as the target it stands for */
-@media (pointer: coarse), (max-width: 520px) {
-  .adm-tick { inline-size: 4.4rem; block-size: 4.4rem; font-size: 2.4rem; }
-}
-/* U-47: on the phone a client row gives the names the whole first line (beside the monogram);
-   the piece count and Edit / Delete go on the line under them */
-@media (max-width: 520px) {
-  .adm-cnames { flex: 1 1 calc(100% - 4.2rem); }
-  .adm-cact { margin-inline-start: auto; }
 }
 /* U-41: during a reorder on the phone the note keeps room for three lines, so swapping the hint for the
    one-line position note does not move the grid under the boss's finger */
@@ -204,4 +159,26 @@ body.adm {
    by a quarter together (body 17.5px, labels 15px). A phone keeps 1rem = 10px. */
 @media (min-width: 1024px) {
   html { font-size: 78.125%; }
+}
+/* client logos panel (logos.js) */
+.adm-logos { margin-block: 1.6rem; }
+.adm-chead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.6rem 1.2rem; }
+.adm-chead h2 { margin: 0; font: 1.8rem/1.2 var(--font-display); }
+.adm-chead h2 span { color: var(--ink-mute); font-size: 1.4rem; }
+.adm-cempty { color: var(--ink-mute); margin: 0.8rem 0; }
+.adm-logos .adm-zone { margin-block-start: 0.8rem; }
+.adm-lmsg { display: block; overflow-wrap: anywhere; }
+.adm-dmsg[data-kind="error"] { color: var(--accent); }
+.adm-logolist { list-style: none; margin: 0.8rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 1rem; }
+.adm-logo { display: flex; flex-direction: column; gap: 0.5rem; inline-size: 18rem; max-inline-size: 100%; padding: 0.6rem; border: 1px solid var(--ink-faint); background: var(--cream-warm); box-sizing: border-box; }
+.adm-logo[data-changed="1"] { border-color: var(--accent); }
+.adm-logo-pic { position: relative; display: grid; place-items: center; block-size: 9rem; padding: 0.6rem; box-sizing: border-box; overflow: hidden;
+  background: #fff conic-gradient(#e4e4e4 25%, transparent 0 50%, #e4e4e4 0 75%, transparent 0) 0 0 / 14px 14px; }
+.adm-logo-pic img { display: block; max-inline-size: 100%; max-block-size: 100%; inline-size: auto; block-size: auto; object-fit: contain; }
+.adm-logo-act { display: flex; gap: 0.4rem; }
+.adm-logo-act .adm-x { flex: 1 1 0; min-inline-size: 0; min-block-size: 4.4rem; padding-inline: 0.4rem; }
+@media (max-width: 520px) {
+  .adm-logo { inline-size: calc(50% - 0.5rem); }
+  .adm-logo-act { flex-wrap: wrap; }
+  .adm-logo-act .adm-x { flex: 1 1 100%; }
 }

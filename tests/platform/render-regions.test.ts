@@ -209,7 +209,7 @@ describe("regions re-rendered in the stream (render/regions.ts)", () => {
 describe("served pages (one pass with text, slots and the blob)", () => {
   beforeEach(async () => {
     await db().batch(
-      ["text_values", "slot_values", "gallery_items", "ring_picks", "clients"].map((t) => db().prepare(`DELETE FROM ${t}`)),
+      ["text_values", "slot_values", "gallery_items", "ring_picks", "logos"].map((t) => db().prepare(`DELETE FROM ${t}`)),
     );
     await run("UPDATE meta SET v = '1' WHERE k = 'publish_rev'");
   });

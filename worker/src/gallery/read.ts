@@ -38,7 +38,7 @@ export interface AdminItem {
   /** optimistic lock: 0 = no row yet (send baseRev 0 to create) */
   rev: number;
   /** the draft row's own columns (absent = NULL = "keep MEDIA's value"): PUT replaces the row, so a save sends these back */
-  own: { src?: string; poster?: string; cat?: string; ratio?: number; date?: string; client?: string; sort?: number };
+  own: { src?: string; poster?: string; cat?: string; ratio?: number; date?: string; sort?: number };
 }
 
 export interface AdminRing {
@@ -51,7 +51,7 @@ export interface AdminRing {
 export type Row = GalleryRow & { state: string; published_json: string | null; rev: number };
 
 /** The columns every gallery read selects (the row shape above). */
-export const ROW_COLS = "id, src, poster, cat, sub, ratio, date, alt_ar, alt_en, client_id, hidden, sort, state, published_json, rev";
+export const ROW_COLS = "id, src, poster, cat, sub, ratio, date, alt_ar, alt_en, hidden, sort, state, published_json, rev";
 
 /** Draft ≠ published for one gallery row. publish() writes
  *  JSON.stringify(galleryItemFromRow(row)) for an active row and NULL for a
@@ -69,7 +69,6 @@ const ownOf = (r: Row | undefined) => {
   if (r.cat != null) o.cat = r.cat;
   if (r.ratio != null) o.ratio = r.ratio;
   if (r.date != null) o.date = r.date;
-  if (r.client_id != null) o.client = r.client_id;
   if (r.sort != null) o.sort = r.sort;
   return o;
 };
@@ -85,7 +84,7 @@ const altOf = (r: Row | undefined) => {
  *  else) leaves the piece itself as MEDIA has it: still kind "default" (no
  *  "Revert to default" for it), with the row's rev and own.sort. */
 const changesPiece = (r: Row) =>
-  r.hidden === 1 || [r.src, r.poster, r.cat, r.sub, r.ratio, r.date, r.alt_ar, r.alt_en, r.client_id].some((v) => v != null);
+  r.hidden === 1 || [r.src, r.poster, r.cat, r.sub, r.ratio, r.date, r.alt_ar, r.alt_en].some((v) => v != null);
 
 function defaultItem(m: Media, row: Row | undefined): AdminItem {
   const video = !!m.v;

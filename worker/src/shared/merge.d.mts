@@ -10,7 +10,6 @@ export interface MergeGalleryItem {
   ratio?: number;
   date?: string;
   alt?: { ar?: string; en?: string };
-  client?: string;
   hidden?: boolean;
   sort?: number;
 }

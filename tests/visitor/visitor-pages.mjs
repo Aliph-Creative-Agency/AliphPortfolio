@@ -1,13 +1,12 @@
-// Batch 3, visitor pages, on a 390x844 touch phone (and 360 for the client name):
+// Batch 3, visitor pages, on a 390x844 touch phone (and 360 for the closed sections):
 //   F-13 the lightbox follows a swipe (both languages, RTL flipped), U-40 / U-23 the boss's alt texts reach the
-//   /library tiles, the lightbox and the home film frame, F-11 a long client name in at most 2 lines, U-48 a tile's
-//   client caption never breaks inside a word, U-49 a closed /library section is only its title, F-19 the
+//   /library tiles, the lightbox and the home film frame, U-49 a closed /library section is only its title, F-19 the
 //   testimonial business line reads at 4.5:1, F-16 /about (Arabic) does not shift while it loads on a slow line.
 //   PORT=8787 node tests/visitor/visitor-pages.mjs                          WebKit (the QA harness's exe)
 //   PORT=8787 CHROMIUM=/path/to/chrome node tests/visitor/visitor-pages.mjs Chromium instead (F-16 needs it: CDP throttling)
 // Needs a running `npx wrangler dev --local --port $PORT`. Local only, never --remote. Writes nothing: a published
-// snapshot (two clients with long names, alt texts, a film-frame alt) is MOCKED into each page's HTML in the browser,
-// the way the Worker injects it (<script id="aliph-content"> before main.js); no client or gallery row is created.
+// snapshot (alt texts, a film-frame alt) is MOCKED into each page's HTML in the browser,
+// the way the Worker injects it (<script id="aliph-content"> before main.js); no gallery row is created.
 // CDN_DIR=<folder with gsap.min.js + ScrollTrigger.min.js> serves gsap when the CDN is blocked.
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -18,17 +17,13 @@ const PORT = Number(process.env.PORT) || 8787;
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// the names F-11 was found with (tests/qa/j-clients.mjs), the longest a client is likely to get (the limit is 80)
-const LONG = { id: "qa-long", name: { en: "Golden Horizon Real Estate Development and Commercial Investment", ar: "مؤسسة الأفق الذهبي للتطوير العقاري والاستثمارات التجارية والخدمات المتكاملة" },
-  line: { en: "Community programmes, photographed over a year.", ar: "برامج مجتمعية، مصوّرة على مدار عام." }, year: 2019 };
 const P = ["pics-Agreements-09-dsc05463.webp", "pics-Agreements-10-dsc05514.webp", "pics-Agreements-11-dsc05764.webp", "pics-Agreements-12-dsc05824.webp"];
 const ALT = { en: "Two people sign an agreement at a long table", ar: "شخصان يوقّعان اتفاقية على طاولة طويلة" };
 const FILM_ALT = { en: "Behind the camera on a design shoot", ar: "خلف الكاميرا في جلسة تصوير تصميم" };
 const SNAP = {
   rev: 999, text: {}, rings: {},
   slots: { "home.film.1": { alt: FILM_ALT } },
-  gallery: P.map((id) => ({ id, client: LONG.id, alt: ALT })),
-  clients: [LONG],
+  gallery: P.map((id) => ({ id, alt: ALT })),
 };
 
 try { await fetch(ORIGIN + "/", { redirect: "manual" }); }
@@ -124,35 +119,10 @@ async function library(ctx, lang) {
   await page.close();
 }
 
-/* ── F-11 + U-48 on /library?client= ── */
-async function clientView(ctx, lang, width) {
+/* ── U-49 on /library ── */
+async function closedView(ctx, lang, width) {
   const page = await ctx.newPage();
-  await load(page, "/library?client=" + LONG.id, lang);
-  const h = await page.evaluate(() => {
-    const el = document.querySelector(".ch-name");
-    if (!el) return null;
-    const cs = getComputedStyle(el), lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3;
-    const r = el.getBoundingClientRect();
-    return { lines: Math.round(r.height / lh), fs: parseFloat(cs.fontSize), left: Math.round(r.left), right: Math.round(r.right), over: el.scrollWidth - el.clientWidth, sw: document.documentElement.scrollWidth, iw: innerWidth };
-  });
-  check(`${L} ${lang} ${width} F-11 the long client name is at most 2 lines`, !!h && h.lines <= 2, JSON.stringify(h));
-  check(`${L} ${lang} ${width} F-11 the name is not clipped and nothing scrolls sideways`, !!h && h.left >= 0 && h.right <= h.iw && h.over <= 1 && h.sw <= h.iw, JSON.stringify(h));
-  // U-48: every client caption on a tile wraps between words, in at most 2 lines
-  await openPanel(page, "photo");
-  await sleep(900);
-  const caps = await page.evaluate(() => [...document.querySelectorAll(".acc-panel.open .t-client")].filter((e) => e.getBoundingClientRect().width).map((e) => {
-    const t = e.firstChild, words = [];
-    const re = /\S+/g; let m;
-    while (t && (m = re.exec(t.textContent))) {
-      const rg = document.createRange(); rg.setStart(t, m.index); rg.setEnd(t, m.index + m[0].length);
-      const lines = new Set([...rg.getClientRects()].map((q) => Math.round(q.top)));
-      if (lines.size > 1) words.push(m[0]);
-    }
-    const cs = getComputedStyle(e), lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3;
-    return { split: words, lines: Math.round(e.getBoundingClientRect().height / lh) };
-  }));
-  check(`${L} ${lang} ${width} U-48 client captions on tiles (${caps.length}) never break inside a word`, caps.length > 0 && caps.every((c) => !c.split.length), JSON.stringify(caps.filter((c) => c.split.length).slice(0, 2)));
-  check(`${L} ${lang} ${width} U-48 client captions on tiles are at most 2 lines`, caps.length > 0 && caps.every((c) => c.lines <= 2), JSON.stringify(caps.map((c) => c.lines)));
+  await load(page, "/library", lang);
   // U-49: a closed section is its title, not its title plus the height of what it hides
   const closed = await page.evaluate(() => [...document.querySelectorAll(".acc-panel:not(.open)")].map((p) => ({ cat: p.dataset.cat, h: Math.round(p.getBoundingClientRect().height), spine: Math.round(p.querySelector(".spine").getBoundingClientRect().height) })));
   check(`${L} ${lang} ${width} U-49 every closed /library section is no taller than its title row (+8 px)`, closed.length > 0 && closed.every((c) => c.h <= c.spine + 8), JSON.stringify(closed));
@@ -220,12 +190,12 @@ try {
   const ctx = await context();
   for (const lang of ["en", "ar"]) {
     await library(ctx, lang);
-    await clientView(ctx, lang, 390);
+    await closedView(ctx, lang, 390);
     await home(ctx, lang);
   }
   await ctx.close();
   const narrow = await context({ width: 360 });
-  for (const lang of ["en", "ar"]) await clientView(narrow, lang, 360);
+  for (const lang of ["en", "ar"]) await closedView(narrow, lang, 360);
   await narrow.close();
   if (!process.env.SKIP_SLOW) await aboutSlow();
 } catch (e) { check(`${L} ran`, false, String(e.stack || e)); }

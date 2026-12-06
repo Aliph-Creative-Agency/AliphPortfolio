@@ -9,7 +9,7 @@ site is unchanged. The editable surface is `worker/src/generated/registry.json` 
 |---|---|
 | `worker/src/store.ts` | `readSnapshot(db, "published" \| "draft")`, `galleryItemFromRow`, `isEmpty` |
 | `worker/src/api/content.ts` | the GET routes below |
-| `worker/src/validate.ts` | `validateText / validateSlot / validateRing / validateGalleryItem / validateClient`, `badRequest` |
+| `worker/src/validate.ts` | `validateText / validateSlot / validateRing / validateGalleryItem / validateLogo`, `badRequest` |
 | `worker/src/publish.ts` | `publish(db, by)`, `PublishConflictError` (see "Publish") |
 | `worker/src/cache.ts` | the published snapshot + rendered pages, cached per publish (see "Publish") |
 
@@ -34,12 +34,12 @@ also return 403 (fail closed). Locally, `ADMIN_DEV_BYPASS=1` in `.dev.vars` work
   "rev": 3,                         // meta.publish_rev (0 = never published). Draft: the rev the draft sits on.
   "text":  { "<key>": { "ar"?: "…", "en"?: "…" } },   // only the overridden locales
   "slots": { "<slot id>": { "src"?, "poster"?, "preview"?, "alt"?: { "ar"?, "en"? } } },
-  "gallery": [ { "id", "src"?, "poster"?, "cat"?, "sub"?, "ratio"?, "date"?, "alt"?: {…}, "client"?, "hidden"?: true, "sort"? } ],
+  "gallery": [ { "id", "src"?, "poster"?, "cat"?, "sub"?, "ratio"?, "date"?, "alt"?: {…}, "hidden"?: true, "sort"? } ],
   "rings": { "<service>": ["<item id>", …] },          // whole list, ring order
-  "clients": [ { "id", "name": { "ar", "en" }, "line"?: { "ar"?, "en"? }, "year"?, "url"? } ],
+  "logos"?: [ { "id", "key", "w", "h" } ],   // the /library client logos strip, in order; ONLY when at least one is published
   "locks": {                         // DRAFT ONLY: every existing row's optimistic-lock rev
     "text": { "<key>": { "ar"?: 1, "en"?: 2 } }, "slots": { "<id>": 1 },
-    "gallery": { "<id>": 1 }, "rings": { "<service>": 1 }, "clients": { "<id>": 1 }
+    "gallery": { "<id>": 1 }, "rings": { "<service>": 1 }, "logos": { "<id>": 1 }
   }
 }
 ```
@@ -49,7 +49,7 @@ also return 403 (fail closed). Locally, `ADMIN_DEV_BYPASS=1` in `.dev.vars` work
   `published_json`. A draft snapshot is built from the draft columns, leaving out rows with `state = 'deleted'`.
 - The empty-string value `""` is a real value; it is not a reset.
 - `isEmpty(snapshot)` is true when nothing is overridden. In that case P-06 serves the assets untouched (exact parity).
-- `gallery` is ordered by `sort` ascending (items with no `sort` come last), then by `id`. `clients` is ordered by `id`.
+- `gallery` is ordered by `sort` ascending (items with no `sort` come last), then by `id`. `logos` keeps the strip order (see "Logos").
 - `locks` contains a row's rev even when its draft is NULL or the row is `deleted`, so a save can always send the
   rev it read.
 
@@ -128,7 +128,7 @@ markup's default.
   video pick plays its `src` when one is set, else `R2/video/<f>`.
 
 **Resetting a ring to its default** is a staged removal. `item_ids_json` is NOT NULL, so it cannot be a NULL draft.
-It works like gallery and clients do (migration `0002_ring_picks_state.sql`):
+It works like gallery items do (migration `0002_ring_picks_state.sql`):
 
 ```sql
 -- set (or re-set) a list: the row becomes active
@@ -144,10 +144,10 @@ The draft snapshot leaves a `deleted` ring out, so the default shows. On publish
 `published_json = item_ids_json`, and a deleted one gets `published_json = NULL`. Publish may then delete a row
 that is both deleted and unpublished.
 
-## Gallery (gallery_items) and clients
+## Gallery (gallery_items)
 
 - The item's `id` is the MEDIA `f` when the row overrides a default piece (to hide it, re-file it, give it alt
-  text, or give it a client), and an id matching `[A-Za-z0-9][A-Za-z0-9._-]{0,127}` for an upload.
+  text), and an id matching `[A-Za-z0-9][A-Za-z0-9._-]{0,127}` for an upload.
 - An upload needs `src` and `cat`. An override leaves NULL every column it keeps from MEDIA.
 - `cat` is design, photo or tech. `sub` must be one of `SUBCATS[cat]`, where cat is the item's own `cat` or, for
   an override, its MEDIA category.
@@ -165,56 +165,45 @@ that is both deleted and unpublished.
 - `published_json` is exactly `JSON.stringify(galleryItemFromRow(row))`, so an unchanged row reads the same in
   both states. A row with `state = 'deleted'` is a removal staged until publish. For an override, removing the row
   means going back to the default piece. Use `hidden` to take a default piece off the site.
-- Clients: `{id, name: {ar, en}, line?: {ar?, en?}, year?, url?}`, both names 1 to 80 characters. Migration
-  `0003_clients_details.sql` added the optional columns `line_ar`, `line_en` (one short line), `year` (INTEGER,
-  NULL or 1000-9999, a CHECK) and `url` (the client's https website, stored normalised). A NULL column is left out
-  of the object, and `line` is left out when both languages are NULL, in this key order: id, name, line, year,
-  url. So a client with no details is exactly `{id, name}`, as before 0003. `published_json` is the same object
-  (`JSON.stringify(clientFromRow(row))`; every client read selects `store.ts CLIENT_COLS`).
-- No client rows ship: no migration, `defaults.json` or runtime fixture creates one (tests/clients/guard.test.ts).
-  The boss creates clients in the admin after launch.
+## Logos (worker/src/logos, migration 0004)
 
-## Clients API (worker/src/clients, F5)
+The client logos strip on /library replaces the old client profiles. A logo is an uploaded picture and nothing
+else: no name, no link. Table `logos` (id, key, w, h, position, state, published_json, rev, created/updated
+at/by) works like `gallery_items`: the plain columns are the draft, `published_json` the live copy
+(`{id, key, w, h, position}`, NULL = not live), `state = 'deleted'` a removal staged until publish. The old
+`clients` table and `gallery_items.client_id` stay in the schema but nothing reads or writes them (a `client`
+key in a gallery body or an old revision is dropped, not refused).
 
-Admin only (Access), English UI. Every write: Origin must equal the request origin (else 403), then
-`validateClient`, then the write, then an `audit` row. Clients are drafts until publish, like everything else.
+Published content: `logos: [{id, key, w, h}]` in strip order, present ONLY when at least one logo is published
+(none: the key is absent and the content is byte-identical to a store without logos). The picture is
+`https://media.aliphcreative.com/<key>`. The draft read (`/api/admin/content`) has the same list plus
+`locks.logos`.
 
-- `GET /api/admin/clients` → `{clients: [AdminClient]}`, the ACTIVE rows only, ordered by `name_en` (case-insensitive),
-  then `id`. `AdminClient` = the snapshot client (`{id, name, line?, year?, url?}`) plus `rev` (the lock to send
-  back), `published` (a published copy exists), `changed` (the draft differs from the published copy; true when
-  never published) and `pieces` (active draft `gallery_items` with this `client_id`, hidden ones included).
-- `POST /api/admin/clients` `{name: {ar, en}, line?: {ar?, en?}, year?, url?}` → `201 {client: AdminClient}`. The
-  Worker makes the id: a slug of `name_en` (accents dropped, lower case, runs of anything else → `-`; `client`
-  when nothing Latin is left), `-`, and 4 random `[a-z0-9]`. So it matches `[a-z0-9-]`, is at most 40
-  characters, and never changes. A collision with any row (deleted ones too) draws a new suffix. A body carrying
-  `id` is a 400 (`field: "id"`). Audit `client.create`, target = the id.
-- `PUT /api/admin/clients/<id>` `{rev, name, line?, year?, url?}` → `200 {client}`. Replaces every detail with exactly
-  what is sent (a detail left out or blank becomes NULL), only on the ACTIVE row with that `rev`; `rev` + 1. A
-  missing or bad `rev` is a 400 (`field: "rev"`), a body `id` other than the path's a 400 (`field: "id"`). A stale
-  rev, an unknown or a deleted id: `409 {error, current}` (`current` = the AdminClient now, or `null`). Audit
-  `client.update`.
-- `DELETE /api/admin/clients/<id>?rev=<n>` → `200 {deleted: id}`. Stages the removal (`state = 'deleted'`, `rev` + 1;
-  publish takes it off the site) in ONE statement whose WHERE also requires that no ACTIVE draft `gallery_items`
-  row names the client, so an assignment cannot slip in between a check and the write. Hidden items count; deleted
-  ones do not. When that guard stops it: `409 {error: "in use", count, message: "7 pieces use this client"}`.
-  A stale rev, unknown or already deleted id: `409 {error, current}`. A missing or bad `rev`: 400. Audit
-  `client.delete`.
-- `DELETE /api/admin/clients/<id>?rev=<n>&unassign=1` → `200 {deleted: id, unassigned: count}`. The gallery's
-  Delete: a client that pieces use is taken off them, then deleted, ALL OR NOTHING in one D1 batch. Every ACTIVE
-  draft piece naming it gets `client_id = NULL` and `rev` + 1 (every other column kept; deleted rows are left
-  alone), then the client is staged as deleted with the same guard as above. One audit row `client.delete`
-  `{rev, unassigned: [ids]}`, written first: unless the client is active at that `rev` it fails and the whole
-  batch rolls back (`409 {error, current}`, nothing written). `unassign` other than `1`: 400 (`field:
-  "unassign"`). Without `unassign` the call is the one above and still refuses a used client.
-- `POST /api/admin/gallery/assign` `{client: <id> | null, items: [{id, rev}]}` → `200 {items}` (the pieces as
-  `GET /api/admin/gallery` draws them, in the order sent). Bulk assignment (worker/src/gallery/assign.ts): 1 to 200
-  pieces get that client, or none with `null`. `rev` is the one the grid read (0 = a default with no row yet: it
-  gets a bare override row, id + `client_id`). A piece is any id the grid lists except an upload staged for
-  deletion. 400: `items` (not a list of 1 to 200), `items.N` (bad entry, duplicate, not a piece), `client` (not an
-  id or null, unknown, or deleted). ALL OR NOTHING: one D1 batch led by the audit row (`gallery.assign`, target =
-  the client id or NULL), whose CHECK fails, and rolls everything back, when any listed rev is stale or the client
-  stopped being active. A stale rev: `409 {error, stale: [ids], current: [items]}` and nothing written. A piece
-  that already has the client is only rev-checked; clearing a default with no row writes nothing.
+Every write: Origin check, validate, rev-locked write, audit row. A stale rev is `409 {error, current}`
+(`current` = the active logos now).
+
+- `GET /api/admin/logos` → `{logos: [AdminLogo]}`, ACTIVE rows in strip order. `AdminLogo` = `{id, key, url, preview,
+  w, h, position, rev, published, changed}` (`url` = the media address, `preview` = `/api/admin/media/<key>`, works
+  locally; `position` is the index in the list; `changed` = new or moved since the live copy).
+- `POST /api/admin/logos/upload` raw body (header `x-file-name`) → `201 {key, url, type, size}`. The gallery upload
+  pipeline (magic-byte sniff, free key, no overwrite) under `admin/logos/<id>.<ext>`. PNG, WebP, JPEG, AVIF only,
+  up to 5 MB. SVG and everything else: `415 {error: "unsupported file type (png, webp, jpeg, avif)"}`; over 5 MB:
+  `413`. Audit `logo.upload`.
+- `POST /api/admin/logos` `{key, w, h}` → `201 {logo}`, appended last. `key` must be an uploaded
+  `admin/logos/…` key whose file exists; `w`/`h` whole pixels 1 to 20000; an `id` in the body is a 400 (the Worker
+  makes `logo-xxxxxx`). Audit `logo.create`.
+- `DELETE /api/admin/logos/<id>?rev=<n>` → `200 {deleted: id}`. Stages the removal. Audit `logo.delete`.
+- `PUT /api/admin/logos/order` `{items: [{id, rev}]}` → `200 {logos}`. EVERY active logo, in the new order (400:
+  `items`, `items.N` for a bad entry, duplicate or unknown id, or a missing logo). All or nothing in ONE D1 batch:
+  the first statement is the audit row `logo.order`, whose detail turns into the non-JSON `'stale'` (failing
+  audit's `json_valid` CHECK and rolling the batch back) unless every listed logo is active at that rev. Writes
+  `position` 0, 1, 2 … and `rev` + 1 on each.
+
+Publish, changes, history, discard: logos take part like everything else. The change list has one
+`{section: "logos", id}` per logo added, removed, moved relative to the logos both sides have, or whose
+file/size changed. Publish writes `published_json` (with the strip position) in the same batch; History restore
+re-drafts a revision's `logos` (position = index; later logos become `deleted`; a revision without `logos`
+stages every logo as removed); discard puts the live strip back. `/library?client=` is ignored: plain /library.
 
 ## Validation (every write, server side)
 
@@ -223,25 +212,17 @@ Admin only (Access), English UI. Every write: Origin must equal the request orig
    field; a locale the entry does not list; a wrong kind; a length outside `[minLength, maxLength]`; a URL outside
    the allowed origins.
    Also 400 `{"error": "use “ ” instead of \"; no < or >", field}`: a `<`, `>` or `"` in any text value
-   (I18N keys, fields, `meta.*`, richlines), any `alt` (slots and gallery) or a client name. Why: the Worker escapes
+   (I18N keys, fields, `meta.*`, richlines), or any `alt` (slots and gallery). Why: the Worker escapes
    what it injects, but main.js does not only set `textContent`. It builds markup with `innerHTML` from table text
    (renderLibrary `fill()` writes the SUBCATS name) and puts I18N values inside double-quoted attributes
    (`aria-label` on the lightbox and the thumbs, renderServiceSections). The boot merge feeds published values into
    those tables, so these three characters are refused at the door instead of escaped at each sink. `'` and `&` are
    allowed: no sink is single-quoted, and an entity decodes to text. No default value contains them.
-   Clients (`validateClient`, C-02): `name.ar` and `name.en` required, 1 to 80 characters. The optional details
-   count as absent when missing, `null` or blank (`""` or spaces only), and are then left out of the stored object:
-   - `line.ar` / `line.en`: one line, at most 120 characters, no line break or control character, and no `<`, `>`
-     or `"` (same message as above). 400 `field: "line.<locale>"`; a `line` that is not an object: `field: "line"`.
-   - `year`: an integer 1000 to 9999, or a 4-digit string (`"2024"`, stored as the number 2024). Anything else:
-     400 `field: "year"`.
-   - `url`: must parse as a URL with protocol `https:` and no user name or password, at most 2048 characters. It is
-     stored as `new URL(u).href` (lower-case host, trailing `/`, `<`, `>` and `"` percent-encoded). `http:`,
-     `javascript:`, `data:`, a bare host or garbage: 400 `field: "url"`.
-   Other keys in a client body are ignored.
+   Logos (`validateLogo`): `id` as above, `key` matching `^admin/logos/[a-z0-9-]{1,60}\.(png|jpg|webp|avif)$`, `w` and `h`
+   whole numbers 1 to 20000. Other keys are ignored.
 2. Write with the rev the client read (`locks`) using `… WHERE rev = ?` and `rev = rev + 1`. Zero rows changed
    means a conflict: return 409 with the current row.
-3. Text and slot drafts reset with `draft = NULL` / `draft_json = NULL`. Gallery items, rings and clients reset or
+3. Text and slot drafts reset with `draft = NULL` / `draft_json = NULL`. Gallery items, rings and logos reset or
    remove with `state = 'deleted'`.
 4. Append an `audit` row (`actor` = the Access email, `action` e.g. `text.save`, and `target` = the key, slot or id).
 
@@ -261,13 +242,8 @@ published snapshot is not empty. An empty store, or a D1 read that fails, serves
   `\u`-escaped, so a value can never close the script.
 - A rewritten page carries `ETag: W/"<asset etag>-r<publish_rev>"` and answers `If-None-Match` itself. The asset's
   own 304 is never passed on for a rewritten page.
-- `/library?client=<id>` (C-14), when `<id>` is a client in the PUBLISHED snapshot (exact match, main.js's
-  `CLIENT_VIEW` lookup): `<title>`, `og:title`, `twitter:title` become `<name.ar> · <library title>` (the library's
-  published `meta.library.title` / `ogTitle`, else the default). The three descriptions become `line.ar`, or stay the
-  library's when the client has no Arabic line. `<link rel="canonical">` and `og:url` become
-  `https://aliphcreative.com/library?client=<id>`. The view has its own ETag (`W/"<asset etag>-r<rev>-c<id>"`) and
-  its own page-cache entry (cache.ts `pageKey(…, clientId)`). Any other `?client=` value (unknown, draft-only,
-  deleted, empty) is plain `/library`: the same bytes, ETag and cache key. An empty store still serves the asset.
+- `?client=<anything>` is ignored (client profiles are gone): `/library?client=x` is plain `/library` with the same
+  bytes, ETag and cache key.
 - Published media slots (render/slots.ts, P-06b) go into the same pass. `<page>.media.N` is the Nth
   `<img src="assets/media/…">`, counted the way gen-defaults counts. Its `src` becomes `poster` on a slot that has a
   preview, and `src` otherwise. `alt` becomes `alt.ar`, and the enclosing `<figure data-preview>` gets `preview`.
@@ -284,13 +260,8 @@ published snapshot is not empty. An empty store, or a D1 read that fails, serves
   - Gallery: a row whose `id` is a MEDIA `f` overrides that row in place (`cat`→`c`, `ratio`→`r`, `date`→`d`; a
     `poster` sets `v: 1`; `src`/`poster` are full URLs and stay under those names, so `f`/`p` keep the file names).
     `hidden` removes the row. Any other id is an upload, appended as `{f: id, c: cat, r: ratio ?? 1, d: date ?? null,
-    src, poster?, v?, sub?, alt?, client?}`. Hidden uploads and uploads without `src` and `cat` are skipped.
+    src, poster?, v?, sub?, alt?}`. Hidden uploads and uploads without `src` and `cat` are skipped.
   - Rings, slots and film frames are not merged here (no region reads them); the boot merge does them.
-  - Clients (C-15): `mergedTables` adds `T.CLIENTS` = the published clients (the merge itself has no clients
-    table). `@static:archive` then opens with `<nav class="acc-static acc-static-clients">`: the clients with at
-    least one MEDIA row naming them (hidden pieces are not in MEDIA), newest piece first, then name, each a link to
-    `/library?client=<id>` with its piece count and `line.ar`. No such client → nothing, so build_static (no
-    `CLIENTS` in main.js's tables) and a client-only snapshot leave the region byte-identical.
 
 ## Publish (publish.ts, cache.ts, P-09)
 
@@ -298,8 +269,8 @@ published snapshot is not empty. An empty store, or a D1 read that fails, serves
 The editor team's `POST /api/admin/publish` calls it. It writes everything in ONE D1 batch:
 
 - `text_values.published = draft` and `slot_values.published_json = draft_json`, for every row.
-- `gallery_items` and `clients`: `published_json` = `JSON.stringify(galleryItemFromRow(row))` /
-  `JSON.stringify(clientFromRow(row))` for an active row, and `NULL` for a `deleted` one. The rows stay, so a
+- `gallery_items` and `logos`: `published_json` = `JSON.stringify(galleryItemFromRow(row))` /
+  `logoPublishedJson(logo, index)` for an active row, and `NULL` for a `deleted` one. The rows stay, so a
   deleted row is invisible in both states, and saving it with `state = 'active'` brings it back.
 - `ring_picks.published_json` = `item_ids_json` when active, `NULL` when deleted.
 - `meta.publish_rev` + 1, a fresh `meta.publish_id` (random), a `revisions` row (`id` = the new rev,

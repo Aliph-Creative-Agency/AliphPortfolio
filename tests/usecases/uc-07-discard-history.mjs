@@ -5,7 +5,7 @@
 //   rev B (= revision 2) = hero1 AR «نبدأ من حيث تبدأ» + default piece P3 hidden.
 // P3 is an addition to CASES: rev A and rev B then also differ in the gallery, so the restore is checked on pieces too.
 // P1 = first default Photo piece (Hide), P2 = the uploaded photo-3 (Delete: a default piece can only be hidden, drawer.js:6).
-// JSON snapshots (draft, published, admin content, gallery, clients, changes, revisions) -> runs/UC-07-<cfg>-<step>.json.
+// JSON snapshots (draft, published, admin content, gallery, logos, changes, revisions) -> runs/UC-07-<cfg>-<step>.json.
 import fs from "node:fs";
 import path from "node:path";
 import { startDev, stopDev, resetState, configs, ORIGIN, ORCH, step, startRun, tapOrClick, setLang, check, done } from "./lib/uc.mjs";
@@ -41,7 +41,7 @@ async function run(cfg) {
     const d = await page.evaluate(async () => {
       const g = async (u) => (await fetch(u, { cache: "no-store" })).json();
       return { draft: await g("/api/content?state=draft"), published: await g("/api/content"), adminContent: await g("/api/admin/content"),
-        gallery: await g("/api/admin/gallery"), clients: await g("/api/admin/clients"), changes: await g("/api/admin/changes"), revisions: await g("/api/admin/revisions") };
+        gallery: await g("/api/admin/gallery"), logos: await g("/api/admin/logos"), changes: await g("/api/admin/changes"), revisions: await g("/api/admin/revisions") };
     });
     fs.writeFileSync(path.join(ORCH, "runs", `${UC}-${cfg.name}-${String(n).padStart(2, "0")}.json`), JSON.stringify(d, null, 1));
     return d;

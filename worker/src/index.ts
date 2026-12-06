@@ -12,14 +12,15 @@
 
 import { isAdminPath, verifyAccess, type AccessEnv } from "./auth";
 import { contentRoute, draftContent } from "./api/content";
-import { clientOf, etagMatches, pageEtag, pageOf, renderText, type Page } from "./render/text";
+import { etagMatches, pageEtag, pageOf, renderText, type Page } from "./render/text";
 import { onSlots } from "./render/slots";
 import { onRegions } from "./render/regions";
+import { onLogos } from "./render/logos";
 import { getPublished, matchPage, pageKey, putPage, type CacheEnv, type Published } from "./cache";
 import { isEmpty } from "./store";
 import { editorRoute } from "./editor/routes";
 import { galleryRoute } from "./gallery/routes";
-import { clientsRoute } from "./clients/routes";
+import { logosRoute } from "./logos/routes";
 
 export interface Env extends AccessEnv, CacheEnv {
   ASSETS: Fetcher;
@@ -92,10 +93,7 @@ async function servePage(request: Request, env: Env, ctx: ExecutionContext, url:
   const res = await env.ASSETS.fetch(plain);
   if (res.status !== 200 || !(res.headers.get("content-type") ?? "").startsWith("text/html")) return res;
 
-  // /library?client=<published id> is its own page (head, ETag, cache key);
-  // any other ?client= value is plain /library.
-  const client = clientOf(page, url, snap);
-  const etag = pageEtag(res.headers.get("etag"), snap.rev, client?.id ?? null);
+  const etag = pageEtag(res.headers.get("etag"), snap.rev);
   const headers = new Headers(res.headers);
   headers.set("etag", etag);
   headers.delete("last-modified");
@@ -106,7 +104,7 @@ async function servePage(request: Request, env: Env, ctx: ExecutionContext, url:
     return new Response(null, { status: 304, headers });
   }
 
-  const key = pageKey(pub.key, url.pathname, res.headers.get("etag"), client?.id ?? null);
+  const key = pageKey(pub.key, url.pathname, res.headers.get("etag"));
   if (key) {
     const hit = await matchPage(url.origin, key);
     if (hit) {
@@ -117,7 +115,8 @@ async function servePage(request: Request, env: Env, ctx: ExecutionContext, url:
   const out = renderText(new Response(res.body, { status: 200, headers }), snap, page, (rw) => {
     onSlots(rw, snap, page);
     onRegions(rw, snap, page);
-  }, client);
+    onLogos(rw, snap, page);
+  });
   if (!key) return out;
   // Stored after the response has gone out, from a tee of the same stream.
   ctx.waitUntil(putPage(url.origin, key, out.clone()));
@@ -133,8 +132,8 @@ async function admin(request: Request, env: Env, url: URL, ctx: AdminCtx): Promi
     if (url.pathname === "/api/admin/whoami" && request.method === "GET") return json({ email: ctx.adminEmail });
     // The draft snapshot the editor and gallery screens start from.
     if (url.pathname === "/api/admin/content" && request.method === "GET") return draftContent(env);
-    const c = await clientsRoute(request, env, url, ctx); // clients (worker/src/clients)
-    if (c) return c;
+    const l = await logosRoute(request, env, url, ctx); // client logos (worker/src/logos)
+    if (l) return l;
     const g = await galleryRoute(request, env, url, ctx); // uploads, gallery, rings (worker/src/gallery)
     if (g) return g;
     return json({ error: "not found" }, 404);

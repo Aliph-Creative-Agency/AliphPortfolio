@@ -22,7 +22,7 @@ const tagsWith = (html: string, attr: string) =>
 
 beforeEach(async () => {
   await env.DB.batch(
-    ["text_values", "slot_values", "gallery_items", "ring_picks", "clients"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
+    ["text_values", "slot_values", "gallery_items", "ring_picks", "logos"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
   );
   await run("UPDATE meta SET v = '0' WHERE k = 'publish_rev'");
 });

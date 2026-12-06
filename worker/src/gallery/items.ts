@@ -66,11 +66,6 @@ export async function itemPut(request: Request, env: Env, path: string, ctx: Adm
   if (!v.ok) return badRequest(v);
   const it = v.value;
 
-  if (it.client !== undefined) {
-    const c = await env.DB.prepare("SELECT 1 FROM clients WHERE id = ? AND state = 'active'").bind(it.client).first();
-    if (!c) return badRequest({ ok: false, error: "unknown client", field: "client" });
-  }
-
   const cols = [
     it.src ?? null,
     it.poster ?? null,
@@ -80,23 +75,22 @@ export async function itemPut(request: Request, env: Env, path: string, ctx: Adm
     it.date ?? null,
     it.alt?.ar ?? null,
     it.alt?.en ?? null,
-    it.client ?? null,
     it.hidden ? 1 : 0,
     it.sort ?? null,
   ];
   const res =
     baseRev === 0
       ? await env.DB.prepare(
-          `INSERT INTO gallery_items (id, src, poster, cat, sub, ratio, date, alt_ar, alt_en, client_id, hidden, sort, updated_by)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13) ON CONFLICT (id) DO NOTHING`,
+          `INSERT INTO gallery_items (id, src, poster, cat, sub, ratio, date, alt_ar, alt_en, hidden, sort, updated_by)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12) ON CONFLICT (id) DO NOTHING`,
         )
           .bind(it.id, ...cols, ctx.adminEmail)
           .run()
       : await env.DB.prepare(
           `UPDATE gallery_items SET src = ?2, poster = ?3, cat = ?4, sub = ?5, ratio = ?6, date = ?7, alt_ar = ?8,
-             alt_en = ?9, client_id = ?10, hidden = ?11, sort = ?12, state = 'active', rev = rev + 1,
-             updated_at = ${NOW}, updated_by = ?13
-           WHERE id = ?1 AND rev = ?14`,
+             alt_en = ?9, hidden = ?10, sort = ?11, state = 'active', rev = rev + 1,
+             updated_at = ${NOW}, updated_by = ?12
+           WHERE id = ?1 AND rev = ?13`,
         )
           .bind(it.id, ...cols, ctx.adminEmail, baseRev)
           .run();

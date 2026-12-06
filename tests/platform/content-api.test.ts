@@ -7,7 +7,7 @@ import { resetJwksCache } from "../../worker/src/auth";
 import { galleryItemFromRow, isEmpty, type Snapshot } from "../../worker/src/store";
 import {
   badRequest,
-  validateClient,
+  validateLogo,
   validateGalleryItem,
   validateRing,
   validateSlot,
@@ -51,14 +51,14 @@ beforeEach(async () => {
     return real(input, init);
   });
   await db().batch(
-    ["text_values", "slot_values", "gallery_items", "ring_picks", "clients"].map((t) => db().prepare(`DELETE FROM ${t}`)),
+    ["text_values", "slot_values", "gallery_items", "ring_picks", "logos"].map((t) => db().prepare(`DELETE FROM ${t}`)),
   );
   await run("UPDATE meta SET v = '0' WHERE k = 'publish_rev'");
 });
 
 afterEach(() => fetchSpy.mockRestore());
 
-const EMPTY = { rev: 0, text: {}, slots: {}, gallery: [], rings: {}, clients: [] };
+const EMPTY = { rev: 0, text: {}, slots: {}, gallery: [], rings: {} };
 
 describe("GET /api/content (published)", () => {
   it("empty store → {rev:0,…empty}, ETag \"0\", short public cache", async () => {
@@ -139,10 +139,12 @@ describe("draft reads need Access", () => {
       expect(r.status, p).toBe(200);
       expect(r.headers.get("cache-control")).toBe("private, no-store");
       expect(r.headers.get("etag")).toBeNull();
-      expect(await r.json()).toEqual({ ...EMPTY, locks: { text: {}, slots: {}, gallery: {}, rings: {}, clients: {} } });
+      expect(await r.json()).toEqual({ ...EMPTY, locks: { text: {}, slots: {}, gallery: {}, rings: {}, logos: {} } });
     }
   });
 });
+
+const L = (id: string) => ({ id, key: `admin/logos/${id}.png`, w: 40, h: 20 });
 
 describe("seeded rows appear in the right state only", () => {
   const by = "info@aliphcreative.com";
@@ -160,17 +162,26 @@ describe("seeded rows appear in the right state only", () => {
       JSON.stringify({ src: "assets/media/old.webp" }),
       by,
     );
-    await run("INSERT INTO clients (id, name_ar, name_en, published_json, updated_by) VALUES ('c1', 'عميل', 'Client', ?, ?)",
-      JSON.stringify({ id: "c1", name: { ar: "عميل قديم", en: "Old client" } }), by);
+    // logos: l-a and l-b swapped places in the draft, l-c is new, l-d is live with its removal staged
+    const lg = (id: string, draftPos: number, state: string, livePos: number | null) =>
+      run(
+        "INSERT INTO logos (id, key, w, h, position, state, published_json, created_by, updated_by) VALUES (?, ?, 40, 20, ?, ?, ?, ?, ?)",
+        id, `admin/logos/${id}.png`, draftPos, state,
+        livePos === null ? null : JSON.stringify({ id, key: `admin/logos/${id}.png`, w: 40, h: 20, position: livePos }), by, by,
+      );
+    await lg("l-a", 1, "active", 0);
+    await lg("l-b", 0, "active", 1);
+    await lg("l-c", 2, "active", null);
+    await lg("l-d", 3, "deleted", 2);
     // an upload: in the draft, not yet live
     await run(
-      "INSERT INTO gallery_items (id, src, cat, sub, ratio, alt_en, client_id, sort, updated_by) VALUES ('up-1', 'https://media.aliphcreative.com/img/up-1.webp', 'design', 'logos', 1.5, 'A logo', 'c1', 2, ?)",
+      "INSERT INTO gallery_items (id, src, cat, sub, ratio, alt_en, sort, updated_by) VALUES ('up-1', 'https://media.aliphcreative.com/img/up-1.webp', 'design', 'logos', 1.5, 'A logo', 2, ?)",
       by,
     );
     // a hidden default piece, live; removal staged in the draft
     const live = galleryItemFromRow({
       id: "design-haqqak-1.webp", src: null, poster: null, cat: null, sub: null, ratio: null, date: null,
-      alt_ar: null, alt_en: null, client_id: null, hidden: 1, sort: 1,
+      alt_ar: null, alt_en: null, hidden: 1, sort: 1,
     });
     await run(
       "INSERT INTO gallery_items (id, hidden, sort, state, published_json, updated_by) VALUES ('design-haqqak-1.webp', 1, 1, 'deleted', ?, ?)",
@@ -196,7 +207,7 @@ describe("seeded rows appear in the right state only", () => {
       slots: { "home.media.1": { src: "assets/media/old.webp" } },
       gallery: [{ id: "design-haqqak-1.webp", hidden: true, sort: 1 }],
       rings: { design: ["design-grillit-1.webp"] },
-      clients: [{ id: "c1", name: { ar: "عميل قديم", en: "Old client" } }],
+      logos: [L("l-a"), L("l-b"), L("l-d")],
     });
   });
 
@@ -210,17 +221,17 @@ describe("seeded rows appear in the right state only", () => {
       gallery: [
         {
           id: "up-1", src: "https://media.aliphcreative.com/img/up-1.webp", cat: "design", sub: "logos",
-          ratio: 1.5, alt: { en: "A logo" }, client: "c1", sort: 2,
+          ratio: 1.5, alt: { en: "A logo" }, sort: 2,
         },
       ],
       rings: { photo: ["reels-alif-tuktuk.webp", "up-1"] },
-      clients: [{ id: "c1", name: { ar: "عميل", en: "Client" } }],
+      logos: [L("l-b"), L("l-a"), L("l-c")],
       locks: {
         text: { hero1: { en: 1 }, hero2: { ar: 4 }, "meta.home.title": { ar: 1 } },
         slots: { "home.media.1": 1 },
         gallery: { "up-1": 1, "design-haqqak-1.webp": 1 },
         rings: { design: 2, photo: 1 },
-        clients: { c1: 1 },
+        logos: { "l-a": 1, "l-b": 1, "l-c": 1, "l-d": 1 },
       },
     });
   });
@@ -296,7 +307,7 @@ describe("validation by registry (write handlers answer a failure with badReques
     expect(validateRing("photo", ["up-1"], (id) => id === "up-1").ok).toBe(true);
   });
 
-  it("gallery items and clients", () => {
+  it("gallery items and logos", () => {
     expect(validateGalleryItem({ id: "up-2", src: "https://media.aliphcreative.com/img/u.webp", cat: "photo", sub: "stills", ratio: 1.5, date: "2026-11" }).ok).toBe(true);
     expect(validateGalleryItem({ id: "up-2", cat: "photo" })).toMatchObject({ ok: false, field: "src" });
     expect(validateGalleryItem({ id: "design-haqqak-1.webp", hidden: true })).toEqual({ ok: true, value: { id: "design-haqqak-1.webp", hidden: true } });
@@ -304,8 +315,14 @@ describe("validation by registry (write handlers answer a failure with badReques
     expect(validateGalleryItem({ id: "design-haqqak-1.webp", cat: "all" })).toMatchObject({ ok: false, field: "cat" });
     expect(validateGalleryItem({ id: "design-haqqak-1.webp", extra: 1 })).toMatchObject({ ok: false, field: "extra" });
     expect(validateGalleryItem({ id: "../x" })).toMatchObject({ ok: false, field: "id" });
-    expect(validateClient({ id: "c1", name: { ar: "عميل", en: "Client" } }).ok).toBe(true);
-    expect(validateClient({ id: "c1", name: { ar: "", en: "Client" } })).toMatchObject({ ok: false, field: "name.ar" });
+    expect(validateGalleryItem({ id: "design-haqqak-1.webp", client: "old" })).toEqual({ ok: true, value: { id: "design-haqqak-1.webp" } });
+    const lg = { id: "l1", key: "admin/logos/a-b.png", w: 40, h: 20 };
+    expect(validateLogo({ ...lg, extra: 1 })).toEqual({ ok: true, value: lg });
+    for (const [bad, field] of [
+      [{ ...lg, key: "admin/logos/a.svg" }, "key"], [{ ...lg, key: "admin/2026/12/a.png" }, "key"],
+      [{ ...lg, key: "admin/logos/../a.png" }, "key"], [{ ...lg, w: 0 }, "w"], [{ ...lg, h: 1.5 }, "h"],
+      [{ ...lg, w: 20001 }, "w"], [{ ...lg, id: "../x" }, "id"],
+    ] as const) expect(validateLogo(bad), field).toMatchObject({ ok: false, field });
   });
 
   // P-10b: a video's src is the film (main.js plays it: data-film, ring
@@ -350,14 +367,9 @@ describe("validation by registry (write handlers answer a failure with badReques
         expect(validateSlot(plain, { alt: { en: `a${ch}b` } })).toEqual({ ok: false, error: MSG, field: "alt.en" });
         expect(validateGalleryItem({ id: "design-haqqak-1.webp", alt: { ar: `a${ch}b` } })).toEqual({ ok: false, error: MSG, field: "alt.ar" });
       });
-      it(`client name refuses ${ch}`, () => {
-        expect(validateClient({ id: "c1", name: { ar: "عميل", en: `a${ch}b` } })).toEqual({ ok: false, error: MSG, field: "name.en" });
-        expect(validateClient({ id: "c1", name: { ar: `a${ch}b`, en: "Client" } })).toEqual({ ok: false, error: MSG, field: "name.ar" });
-      });
     }
     it("curly quotes, apostrophes and & stay allowed", () => {
       expect(validateText("hero1", "en", "“quoted” it's A & B").ok).toBe(true);
-      expect(validateClient({ id: "c1", name: { ar: "عميل", en: "A & B's" } }).ok).toBe(true);
     });
   });
 });

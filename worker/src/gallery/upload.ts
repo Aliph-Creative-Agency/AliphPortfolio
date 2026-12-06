@@ -17,6 +17,7 @@ export const CACHE = "public, max-age=31536000, immutable";
 
 /** admin/yyyy/mm/<id>.<ext>; a poster ends .poster.<ext>. */
 export const VIDEO_KEY_RE = /^admin\/\d{4}\/\d{2}\/[a-z0-9-]{1,60}\.(mp4|webm)$/;
+export const LOGO_PREVIEW_RE = /^admin\/logos\/[a-z0-9-]{1,60}\.(jpg|png|webp|avif)$/;
 export const ADMIN_KEY_RE = /^admin\/\d{4}\/\d{2}\/[a-z0-9-]{1,60}(\.poster)?\.(jpg|png|webp|avif|mp4|webm)$/;
 
 export function slug(name: string): string {
@@ -42,11 +43,12 @@ function randomId(): string {
 }
 
 /** New id + key base (no extension) for today. */
-export function newKeyBase(name: string, now = new Date()): { id: string; base: string } {
+export function newKeyBase(name: string, now = new Date(), prefix = ""): { id: string; base: string } {
   const id = `${randomId()}-${slug(name)}`;
   const yyyy = String(now.getUTCFullYear());
   const mm = String(now.getUTCMonth() + 1).padStart(2, "0");
-  return { id, base: `admin/${yyyy}/${mm}/${id}` };
+  /* a prefix (logos) files the key under admin/<prefix>/ with no date folders */
+  return { id, base: prefix ? `admin/${prefix}/${id}` : `admin/${yyyy}/${mm}/${id}` };
 }
 
 /** Fresh ids tried before giving up. A clash needs the same slug in the same
@@ -55,9 +57,9 @@ export const KEY_TRIES = 5;
 
 /** A key base whose `<base>.<ext>` holds no object yet; null after KEY_TRIES
  *  taken keys. Runs before any body is streamed (a stream cannot be re-sent). */
-export async function freeKeyBase(env: Env, name: string, ext: string): Promise<{ id: string; base: string } | null> {
+export async function freeKeyBase(env: Env, name: string, ext: string, prefix = ""): Promise<{ id: string; base: string } | null> {
   for (let i = 0; i < KEY_TRIES; i++) {
-    const nb = newKeyBase(name);
+    const nb = newKeyBase(name, new Date(), prefix);
     if (!(await env.MEDIA_BUCKET.head(`${nb.base}.${ext}`))) return nb;
   }
   return null;
@@ -75,10 +77,10 @@ export async function audit(env: Env, actor: string, action: string, target: str
     .run();
 }
 
-const tooBig = (what: string) => json({ error: what }, 413);
+export const tooBig = (what: string) => json({ error: what }, 413);
 
 /** Pulls chunks until `n` bytes are in hand (or the stream ends). */
-async function readHead(reader: ReadableStreamDefaultReader<Uint8Array>, n: number) {
+export async function readHead(reader: ReadableStreamDefaultReader<Uint8Array>, n: number) {
   const chunks: Uint8Array[] = [];
   let have = 0;
   let done = false;
@@ -238,7 +240,7 @@ export async function mediaGet(env: Env, url: URL): Promise<Response> {
   } catch {
     return json({ error: "not found" }, 404);
   }
-  if (!ADMIN_KEY_RE.test(key)) return json({ error: "not found" }, 404);
+  if (!ADMIN_KEY_RE.test(key) && !LOGO_PREVIEW_RE.test(key)) return json({ error: "not found" }, 404);
   const obj = await env.MEDIA_BUCKET.get(key);
   if (!obj) return json({ error: "not found" }, 404);
   // Only a stored type sniff() could have written is served as itself: an
