@@ -18,6 +18,10 @@
 //                    row. The rows stay; a deleted row is invisible in both
 //                    states and a later save can make it active again.
 //        ring_picks  published_json = item_ids_json when active, else NULL.
+//        tech        published_json = techPublishedJson(profile, index) for
+//                    every active row (the draft's own list, or the built-in
+//                    one when the draft carries none: it equals the defaults),
+//                    NULL for a 'deleted' row.
 //        audit       one 'publish' row.
 //   3. A rollback for either reason is retried from step 1 (a few times), so
 //      two concurrent publishes both land, as revs n+1 and n+2.
@@ -27,7 +31,7 @@
 // revision is re-drafting snapshot_json.
 
 import { rememberPublished } from "./cache";
-import { logoPublishedJson, readDraftWith, type Snapshot } from "./store";
+import { logoPublishedJson, readDraftWith, techOf, techPublishedJson, type Snapshot } from "./store";
 
 export interface PublishResult {
   /** The new meta.publish_rev = revisions.id. */
@@ -60,6 +64,7 @@ const FINGERPRINT_SQL =
     rowsFp("gallery_items", "id", "id"),
     rowsFp("ring_picks", "service", "service"),
     rowsFp("logos", "id", "id"),
+    rowsFp("tech", "id", "id"),
   ].join(" || '|' || ");
 
 export async function publish(db: D1Database, by: string): Promise<PublishResult> {
@@ -79,6 +84,7 @@ export async function publish(db: D1Database, by: string): Promise<PublishResult
     // back verbatim, and a row missing from the map gets NULL.
     const galleryJson = JSON.stringify(Object.fromEntries(snapshot.gallery.map((g) => [g.id, JSON.stringify(g)])));
     const logosJson = JSON.stringify(Object.fromEntries((snapshot.logos ?? []).map((l, i) => [l.id, logoPublishedJson(l, i)])));
+    const techJson = JSON.stringify(Object.fromEntries(techOf(snapshot).map((t, i) => [t.id, techPublishedJson(t, i)])));
 
     try {
       await db.batch([
@@ -112,6 +118,12 @@ export async function publish(db: D1Database, by: string): Promise<PublishResult
              WHERE published_json IS NOT (SELECT value FROM json_each(?1) WHERE key = logos.id)`,
           )
           .bind(logosJson),
+        db
+          .prepare(
+            `UPDATE tech SET published_json = (SELECT value FROM json_each(?1) WHERE key = tech.id)
+             WHERE published_json IS NOT (SELECT value FROM json_each(?1) WHERE key = tech.id)`,
+          )
+          .bind(techJson),
         db
           .prepare("INSERT INTO audit (at, actor, action, target, detail) VALUES (?1, ?2, 'publish', ?3, ?4)")
           .bind(publishedAt, by, `rev:${rev}`, JSON.stringify({ rev, id })),

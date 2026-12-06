@@ -12,6 +12,8 @@
 //              can send the rev it read with each save.
 // One D1 batch per read (one round trip), no per-row queries.
 
+import defaults from "./generated/defaults.json";
+
 export type State = "published" | "draft";
 
 /** One string per locale; a locale is present only when it is overridden. */
@@ -52,6 +54,35 @@ export interface Logo {
   h: number;
 }
 
+/** Both languages of one Tech solutions field ("" = empty). */
+export interface BiText {
+  ar: string;
+  en: string;
+}
+
+/** The profile types, in the dashboard's order (shared/regions.mjs TECH_TYPES has their words). */
+export const TECH_TYPE_IDS = ["site", "app", "portfolio", "system", "other"] as const;
+export type TechType = (typeof TECH_TYPE_IDS)[number];
+
+/** A Tech solutions profile (migration 0005; CONTENT_API.md "Tech"). `body`
+ *  is the profile's description, `desc` its one-line summary ("" = the
+ *  tagline stands in). `cover` and every `shots` entry is an image ref: an R2
+ *  key admin/tech/… (an upload) or a site path /assets/shots/… (the built-in
+ *  profiles' files). "" = no cover / no link / no date. */
+export interface TechProfile {
+  id: string;
+  name: BiText;
+  tagline: BiText;
+  desc: BiText;
+  body: BiText;
+  type: TechType;
+  url: string;
+  /** YYYY-MM or "" */
+  date: string;
+  cover: string;
+  shots: string[];
+}
+
 /** Optimistic-lock revs of every row that exists (draft snapshots only). */
 export interface Locks {
   text: Record<string, { ar?: number; en?: number }>;
@@ -59,6 +90,7 @@ export interface Locks {
   gallery: Record<string, number>;
   rings: Record<string, number>;
   logos: Record<string, number>;
+  tech: Record<string, number>;
 }
 
 export interface Snapshot {
@@ -72,6 +104,11 @@ export interface Snapshot {
   /** the client logos strip, in order; present ONLY when there is at least
    *  one, so a store with none serves exactly what it did before logos. */
   logos?: Logo[];
+  /** the Tech solutions profiles, in the dashboard's order; present ONLY when
+   *  they differ from main.js's PROJECTS (DEFAULT_TECH), so a store whose
+   *  profiles are still the built-in three serves exactly what it did before
+   *  the table existed. [] = every profile removed. */
+  tech?: TechProfile[];
   locks?: Locks;
 }
 
@@ -84,7 +121,8 @@ export function isEmpty(s: Snapshot): boolean {
     Object.keys(s.slots).length === 0 &&
     s.gallery.length === 0 &&
     Object.keys(s.rings).length === 0 &&
-    !s.logos?.length
+    !s.logos?.length &&
+    s.tech === undefined
   );
 }
 
@@ -153,6 +191,122 @@ export function publishedLogos(rows: { id: string; v: string }[]): Logo[] {
     .map(({ id, key, w, h }) => ({ id, key, w, h }));
 }
 
+/* ── tech ─────────────────────────────────────────────────────────── */
+
+export interface TechRow {
+  id: string;
+  name_ar: string;
+  name_en: string;
+  tagline_ar: string;
+  tagline_en: string;
+  desc_ar: string;
+  desc_en: string;
+  body_ar: string;
+  body_en: string;
+  type: string;
+  url: string;
+  date: string;
+  cover: string;
+  shots_json: string;
+  position: number;
+}
+
+/** The draft columns every tech read selects, in TechRow order. */
+export const TECH_COLS =
+  "id, name_ar, name_en, tagline_ar, tagline_en, desc_ar, desc_en, body_ar, body_en, type, url, date, cover, shots_json, position";
+
+const bi = (p: { ar?: unknown; en?: unknown } | null | undefined): BiText => ({
+  ar: typeof p?.ar === "string" ? p.ar : "",
+  en: typeof p?.en === "string" ? p.en : "",
+});
+
+/** A profile with its keys in the one fixed order (id, name, tagline, desc,
+ *  body, type, url, date, cover, shots), so equal profiles stringify equal. */
+export const normTech = (t: TechProfile): TechProfile => ({
+  id: t.id,
+  name: bi(t.name),
+  tagline: bi(t.tagline),
+  desc: bi(t.desc),
+  body: bi(t.body),
+  type: t.type,
+  url: t.url ?? "",
+  date: t.date ?? "",
+  cover: t.cover ?? "",
+  shots: Array.isArray(t.shots) ? [...t.shots] : [],
+});
+
+/** A tech row's draft columns as a snapshot profile. */
+export function techFromRow(r: TechRow): TechProfile {
+  let shots: string[] = [];
+  try {
+    const v = JSON.parse(r.shots_json) as unknown;
+    if (Array.isArray(v)) shots = v.filter((x): x is string => typeof x === "string");
+  } catch {
+    /* the CHECK keeps it valid JSON; an unreadable list is no screenshots */
+  }
+  return normTech({
+    id: r.id,
+    name: { ar: r.name_ar, en: r.name_en },
+    tagline: { ar: r.tagline_ar, en: r.tagline_en },
+    desc: { ar: r.desc_ar, en: r.desc_en },
+    body: { ar: r.body_ar, en: r.body_en },
+    type: r.type as TechType,
+    url: r.url,
+    date: r.date,
+    cover: r.cover,
+    shots,
+  });
+}
+
+/** What publish() writes into tech.published_json: the profile plus its place. */
+export const techPublishedJson = (t: TechProfile, position: number): string => JSON.stringify({ ...normTech(t), position });
+
+/** Published tech rows (published_json strings) as the profile list, in order. */
+export function publishedTech(rows: { id: string; v: string }[]): TechProfile[] {
+  return rows
+    .map((r) => ({ ...parse<TechProfile & { position: number }>(r.v), id: r.id }))
+    .sort((x, y) => x.position - y.position || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))
+    .map((t) => normTech(t));
+}
+
+interface ProjectDefault {
+  id: string;
+  ar: string;
+  en: string;
+  date?: string;
+  cat: string;
+  desc?: { ar?: string; en?: string };
+  profile?: { kind: string; url?: string; tagline?: BiText; body?: BiText; cover?: string; shots?: string[] };
+}
+
+/** A main.js PROJECTS row as a profile (the inverse of shared/merge.mjs projectRow). */
+export const techFromProject = (p: ProjectDefault): TechProfile =>
+  normTech({
+    id: p.id,
+    name: { ar: p.ar, en: p.en },
+    tagline: bi(p.profile?.tagline),
+    desc: bi(p.desc),
+    body: bi(p.profile?.body),
+    type: p.profile!.kind as TechType,
+    url: p.profile?.url ?? "",
+    date: p.date ?? "",
+    cover: p.profile?.cover ?? "",
+    shots: p.profile?.shots ?? [],
+  });
+
+/** main.js's built-in profiles (PROJECTS), which migration 0005 seeded. */
+export const DEFAULT_TECH: readonly TechProfile[] = Object.freeze(
+  (defaults.PROJECTS as unknown as ProjectDefault[]).filter((p) => p.cat === "tech" && p.profile).map(techFromProject),
+);
+const DEFAULT_TECH_JSON = JSON.stringify(DEFAULT_TECH);
+
+/** True when `list` is exactly the built-in profiles (same order, same values). */
+export const isDefaultTech = (list: readonly TechProfile[]): boolean =>
+  JSON.stringify(list.map(normTech)) === DEFAULT_TECH_JSON;
+
+/** The profiles a snapshot stands for: its own list, or the built-in ones when it carries none. */
+export const techOf = (s: Snapshot): TechProfile[] => (s.tech ?? DEFAULT_TECH).map(normTech);
+
 /** Gallery order: `sort` ascending (unsorted last), then id. Deterministic,
  *  so the snapshot (and the ETag'd body) is the same for the same rows. */
 export function sortGallery(items: GalleryItem[]): GalleryItem[] {
@@ -206,13 +360,14 @@ export async function readSnapshot(db: D1Database, state: State): Promise<Snapsh
 /** The published snapshot plus the publish id read in the same batch, so the
  *  two always describe the same publish. */
 export async function readPublishedVersioned(db: D1Database): Promise<{ snap: Snapshot; id: string }> {
-  const [meta, text, slots, gallery, rings, logos] = await db.batch([
+  const [meta, text, slots, gallery, rings, logos, tech] = await db.batch([
     db.prepare(VERSION_SQL),
     db.prepare("SELECT key, locale, published AS v FROM text_values WHERE published IS NOT NULL ORDER BY key, locale"),
     db.prepare("SELECT slot, published_json AS v FROM slot_values WHERE published_json IS NOT NULL ORDER BY slot"),
     db.prepare("SELECT id, published_json AS v FROM gallery_items WHERE published_json IS NOT NULL"),
     db.prepare("SELECT service, published_json AS v FROM ring_picks WHERE published_json IS NOT NULL ORDER BY service"),
     db.prepare("SELECT id, published_json AS v FROM logos WHERE published_json IS NOT NULL"),
+    db.prepare("SELECT id, published_json AS v FROM tech WHERE published_json IS NOT NULL"),
   ]);
   const version = versionOf(meta.results[0] as { rev: number; id: string | null } | undefined);
   const s = emptySnapshot(version.rev);
@@ -227,6 +382,8 @@ export async function readPublishedVersioned(db: D1Database): Promise<{ snap: Sn
   for (const r of rings.results as { service: string; v: string }[]) s.rings[r.service] = parse<string[]>(r.v);
   const pl = publishedLogos(logos.results as { id: string; v: string }[]);
   if (pl.length) s.logos = pl;
+  const pt = publishedTech(tech.results as { id: string; v: string }[]);
+  if (!isDefaultTech(pt)) s.tech = pt;
   return { snap: s, id: version.id };
 }
 
@@ -237,7 +394,7 @@ export async function readDraftWith(
   db: D1Database,
   extra: D1PreparedStatement[],
 ): Promise<{ snap: Snapshot; extra: D1Result[] }> {
-  const [meta, text, slots, gallery, rings, logos, ...more] = await db.batch([
+  const [meta, text, slots, gallery, rings, logos, tech, ...more] = await db.batch([
     db.prepare(REV_SQL),
     db.prepare("SELECT key, locale, draft AS v, rev FROM text_values ORDER BY key, locale"),
     db.prepare("SELECT slot, draft_json AS v, rev FROM slot_values ORDER BY slot"),
@@ -246,10 +403,11 @@ export async function readDraftWith(
     ),
     db.prepare("SELECT service, item_ids_json AS v, state, rev FROM ring_picks ORDER BY service"),
     db.prepare(`SELECT ${LOGO_COLS}, state, rev FROM logos ORDER BY position, id`),
+    db.prepare(`SELECT ${TECH_COLS}, state, rev FROM tech ORDER BY position, id`),
     ...extra,
   ]);
   const s = emptySnapshot((meta.results[0] as { rev: number } | undefined)?.rev ?? 0);
-  const locks: Locks = { text: {}, slots: {}, gallery: {}, rings: {}, logos: {} };
+  const locks: Locks = { text: {}, slots: {}, gallery: {}, rings: {}, logos: {}, tech: {} };
 
   for (const r of text.results as { key: string; locale: "ar" | "en"; v: string | null; rev: number }[]) {
     (locks.text[r.key] ??= {})[r.locale] = r.rev;
@@ -274,6 +432,12 @@ export async function readDraftWith(
     if (r.state === "active") live.push(logoFromRow(r));
   }
   if (live.length) s.logos = live;
+  const profiles: TechProfile[] = [];
+  for (const r of tech.results as (TechRow & { state: string; rev: number })[]) {
+    locks.tech[r.id] = r.rev;
+    if (r.state === "active") profiles.push(techFromRow(r));
+  }
+  if (!isDefaultTech(profiles)) s.tech = profiles;
   s.locks = locks;
   return { snap: s, extra: more };
 }

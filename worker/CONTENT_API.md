@@ -37,9 +37,10 @@ also return 403 (fail closed). Locally, `ADMIN_DEV_BYPASS=1` in `.dev.vars` work
   "gallery": [ { "id", "src"?, "poster"?, "cat"?, "sub"?, "ratio"?, "date"?, "alt"?: {…}, "hidden"?: true, "sort"? } ],
   "rings": { "<service>": ["<item id>", …] },          // whole list, ring order
   "logos"?: [ { "id", "key", "w", "h" } ],   // the /library client logos strip, in order; ONLY when at least one is published
+  "tech"?: [ { "id", "name", "tagline", "desc", "body", "type", "url", "date", "cover", "shots" } ],  // ONLY when it differs from the built-in three (see "Tech")
   "locks": {                         // DRAFT ONLY: every existing row's optimistic-lock rev
     "text": { "<key>": { "ar"?: 1, "en"?: 2 } }, "slots": { "<id>": 1 },
-    "gallery": { "<id>": 1 }, "rings": { "<service>": 1 }, "logos": { "<id>": 1 }
+    "gallery": { "<id>": 1 }, "rings": { "<service>": 1 }, "logos": { "<id>": 1 }, "tech": { "<id>": 1 }
   }
 }
 ```
@@ -73,8 +74,6 @@ and `pages`, `section`, `uses` (`text` = element content, `label` = `data-i18n-l
 | `subcat.<svc>.<id>.name` | ar, en | `SUBCATS[svc][i].{ar,en}`, the subsection name (also the ring kicker) |
 | `subcat.<svc>.<id>.desc` | ar, en | `SUBCATS[svc][i].desc`. **This is the ring line** under a service ring. |
 | `subcat.<svc>.<id>.descShort` | ar, en | `SUBCATS[svc][i].descShort`, the phone ring line. It may be added where none exists yet. |
-| `project.<i>.name` / `.desc` | ar, en | `PROJECTS[i].{ar,en}` / `.desc` (i is 0-based, the same index RINGS' `project` uses) |
-| `project.<i>.tagline` / `.body` | ar, en | `PROJECTS[i].profile.tagline` / `.body` |
 | `testimonial.<i>.name` / `.business` / `.quote` | ar, en | `TESTIMONIALS[i].*` (0-based). An anonymous one (`name: null`) can be given a name. |
 
 - The meta keys are Arabic only. The served HTML is Arabic and nothing switches the head in English. They have
@@ -82,9 +81,10 @@ and `pages`, `section`, `uses` (`text` = element content, `label` = `data-i18n-l
 - `path` points at the `{ar, en}` holder in `defaults.json`. To merge a value (P-07b), create the holder when it is
   null or absent (descShort, an anonymous name), then set `holder[locale] = value`. The indexes in `path` are
   regenerated with the tables, so key off `key`, never off a stored `path`.
-- A ring item's line comes from `SUBCATS` via the item's `sub`; every ring item has one. A `PROJECTS[i].desc` only
-  shows on a ring when an item has a `project` and no `sub`, which none have today.
-- Not editable here: SUBCATS `seed`, PROJECTS `date`, `cat`, `profile.url` and `shots`, CATS, RING_MARKS, AR_DIGITS.
+- A ring item's line comes from `SUBCATS` via the item's `sub`; every ring item has one.
+- The `project.<i>.*` keys are retired (migration 0005): the Tech solutions profiles are rows of their own (see
+  "Tech"). A stored `project.*` text value is ignored.
+- Not editable here: SUBCATS `seed`, CATS, RING_MARKS, AR_DIGITS.
 
 **Kinds**
 - `text`: one line of plain text. No line breaks and no control characters.
@@ -204,6 +204,42 @@ Publish, changes, history, discard: logos take part like everything else. The ch
 file/size changed. Publish writes `published_json` (with the strip position) in the same batch; History restore
 re-drafts a revision's `logos` (position = index; later logos become `deleted`; a revision without `logos`
 stages every logo as removed); discard puts the live strip back. `/library?client=` is ignored: plain /library.
+
+## Tech (worker/src/tech, migration 0005)
+
+The Tech solutions profiles: the websites and apps on /library (Tech panel and its profile sheet), the home
+services list and the JSON-LD. Table `tech` (id, name_ar/en, tagline_ar/en, desc_ar/en, body_ar/en, type, url,
+date, cover, shots_json, position, state, published_json, rev, created/updated at/by). Migration 0005 seeds the
+three built-in projects as PUBLISHED rows (`al-baydar`, `queens-retreat`, `seeko-seeko`).
+
+- `type` is one of `site`, `app`, `portfolio`, `system`, `other` (`TECH_TYPES` in shared/regions.mjs: Arabic and
+  English names, singular and plural; the Library groups the profiles by type under the plural Arabic name).
+- `desc` is the optional short line (home ring, search); empty means the tagline is used. `body` is the profile text
+  (line breaks allowed). `date` is `""` or `YYYY-MM`. `url` is `""` or http(s).
+- An image ref (`cover`, each of `shots`, at most 12, distinct) is an R2 key `admin/tech/<slug>.<png|jpg|webp|avif>`
+  (served at `https://media.aliphcreative.com/<key>`, previewed at `/api/admin/media/<key>`) or one of the built-in
+  site paths `/assets/shots/….webp` (an allow-list). No cover: the first screenshot is used.
+
+Snapshot: `tech` is present ONLY when the list differs from the built-in three (defaults.json PROJECTS, in their
+order); absent = the defaults, so a seeded store is byte-identical to no store. `[]` = every profile removed.
+`techOf(s)` = `s.tech ?? DEFAULT_TECH`. The merge (shared/merge.mjs `projectRow`) replaces the tech rows of
+PROJECTS; the Worker re-renders the archive, JSON-LD and home services regions when `tech` is present.
+
+- `GET /api/admin/tech` → `{tech: [AdminTech], types, limits}`, ACTIVE rows in order. `AdminTech` = the profile +
+  `{position, rev, published, changed, previews: {cover, shots}}`.
+- `POST /api/admin/tech/upload` raw body (header `x-file-name`, URI-encoded) → `201 {key, preview, …}` under
+  `admin/tech/`. PNG, WebP, JPEG, AVIF; 25 MB. Audit `tech.upload`.
+- `POST /api/admin/tech` `{name, tagline?, desc?, body?, type?, url?, date?, cover?, shots?}` → `201 {profile}`,
+  appended last, id `tech-xxxxxx`. An `id` or `rev` in the body is a 400. Uploaded keys must exist. Audit `tech.create`.
+- `PUT /api/admin/tech/<id>` the full profile + `rev` → `200 {profile}`; `409 {error, current}` stale; `404` unknown.
+  Audit `tech.update`.
+- `DELETE /api/admin/tech/<id>?rev=<n>` → `200`. Stages the removal. Audit `tech.delete`.
+- `PUT /api/admin/tech/order` `{items: [{id, rev}]}` → `200 {tech}`. Every active profile; all or nothing (one batch,
+  the `'stale'` audit guard as for logos). Audit `tech.order`.
+
+Publish, changes, history, discard: like logos. The change list has `{section: "tech", id, page: "library"}` per
+profile added, removed, edited or moved. History restore re-drafts a revision's `tech` (a revision without `tech`
+restores the built-in three); discard puts the live list back.
 
 ## Validation (every write, server side)
 

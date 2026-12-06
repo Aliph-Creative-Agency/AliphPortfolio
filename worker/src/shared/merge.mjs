@@ -13,7 +13,7 @@
    What goes where (worker/CONTENT_API.md "Keys", "Gallery"):
      text, an I18N key        I18N[key][locale]
      text, a field key        the {ar, en} holder the key names, in SUBCATS /
-                              PROJECTS / TESTIMONIALS (and META when the
+                              TESTIMONIALS (and META when the
                               tables carry it — the Worker's do, main.js's do
                               not). The holder is created when it is null or
                               absent (an anonymous name, a descShort).
@@ -21,6 +21,10 @@
                               takes it off the site
      gallery, any other id    an upload, appended as a MEDIA row (hidden ones
                               are not)
+     tech                     the Tech solutions profiles (migration 0005),
+                              present only when they differ from main.js's
+                              PROJECTS: they REPLACE its tech rows, in order
+                              (projectRow). [] = no profiles at all.
    Not here: rings, media slots and film frames, which no @static region
    reads. The boot merge does those (P-07b).
    ══════════════════════════════════════════════════════════════════ */
@@ -46,13 +50,6 @@ export function fieldPath(T, key) {
     if (i < 0) return null;
     if (k[3] === "name") return ["SUBCATS", k[1], i];
     return k[3] === "desc" || k[3] === "descShort" ? ["SUBCATS", k[1], i, k[3]] : null;
-  }
-  if (k[0] === "project" && k.length === 3) {
-    const i = index(T.PROJECTS, k[1]);
-    if (i < 0) return null;
-    if (k[2] === "name") return ["PROJECTS", i];
-    if (k[2] === "desc") return ["PROJECTS", i, "desc"];
-    return k[2] === "tagline" || k[2] === "body" ? ["PROJECTS", i, "profile", k[2]] : null;
   }
   if (k[0] === "testimonial" && k.length === 3) {
     const i = index(T.TESTIMONIALS, k[1]);
@@ -95,9 +92,32 @@ function mediaRow(g, base) {
   return m;
 }
 
+/* A Tech solutions profile (snapshot `tech`) as a PROJECTS row, the shape
+   main.js and the region renderers read. An empty short line (desc) shows the
+   tagline instead. */
+export function projectRow(t) {
+  const pair = (p) => ({ ar: (p && p.ar) || "", en: (p && p.en) || "" });
+  const tagline = pair(t.tagline);
+  const desc = pair(t.desc);
+  return {
+    id: t.id,
+    ar: (t.name && t.name.ar) || "", en: (t.name && t.name.en) || "", date: t.date || "", cat: "tech",
+    desc: { ar: desc.ar || tagline.ar, en: desc.en || tagline.en },
+    profile: {
+      kind: t.type, url: t.url || "", tagline, body: pair(t.body),
+      cover: t.cover || "", shots: Array.isArray(t.shots) ? t.shots.slice() : [],
+    },
+  };
+}
+
 /** Merge a published snapshot into the tables T, in place. Returns T. */
 export function mergeContent(T, s) {
   if (!s) return T;
+  /* the profiles first: they replace the tech rows wholesale, other rows stay */
+  if (Array.isArray(s.tech) && Array.isArray(T.PROJECTS)) {
+    const rest = T.PROJECTS.filter((p) => !(p.cat === "tech" && p.profile));
+    T.PROJECTS.splice(0, T.PROJECTS.length, ...s.tech.map(projectRow), ...rest);
+  }
   const text = s.text || {};
   Object.keys(text).forEach((key) => {
     if (own(T.I18N, key)) setPair(T.I18N, [key], text[key]);

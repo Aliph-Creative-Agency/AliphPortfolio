@@ -34,11 +34,16 @@ const WRITES: Route[] = [
   { path: "/api/admin/logos/upload", methods: ["POST"] },
   { path: "/api/admin/logos/order", methods: ["PUT"] },
   { path: "/api/admin/logos/:id", methods: ["DELETE"] },
+  { path: "/api/admin/tech", methods: ["POST"] },
+  { path: "/api/admin/tech/upload", methods: ["POST"] },
+  { path: "/api/admin/tech/order", methods: ["PUT"] },
+  { path: "/api/admin/tech/al-baydar", methods: ["PUT", "DELETE"] },
 ];
 // GET-only paths: any other method must still not succeed cross-site.
 const READS = [
   "/api/admin/whoami", "/api/admin/content", "/api/admin/registry", "/api/admin/changes", "/api/admin/revisions",
   "/api/admin/gallery", "/api/admin/upload/unused", "/api/admin/media/admin/qa.jpg", "/api/admin/logos",
+  "/api/admin/tech",
 ];
 // Every /api/admin path literal (or prefix) the worker source names, mapped to
 // the table entry that covers it. Keep in sync: the guard test below fails on
@@ -49,6 +54,7 @@ const COVERED = new Set([
   "/api/admin/gallery/order", "/api/admin/rings/", "/api/admin/upload",
   "/api/admin/upload/mpu", "/api/admin/upload/mpu/part", "/api/admin/upload/mpu/complete", "/api/admin/upload/cleanup",
   "/api/admin/upload/unused", "/api/admin/media/", "/api/admin/logos", "/api/admin/logos/", "/api/admin/logos/upload", "/api/admin/logos/order", "/api/admin/whoami",
+  "/api/admin/tech", "/api/admin/tech/", "/api/admin/tech/upload", "/api/admin/tech/order",
   "/api/admin/content", "/api/admin/registry",
 ]);
 
@@ -75,7 +81,7 @@ const realPath = (p: string) => p.replace(":id", encodeURIComponent(logoId));
 
 /** Everything a write could touch, as one comparable string. */
 async function state(): Promise<string> {
-  const tables = ["text_values", "slot_values", "gallery_items", "ring_picks", "logos", "revisions", "meta"];
+  const tables = ["text_values", "slot_values", "gallery_items", "ring_picks", "logos", "tech", "revisions", "meta"];
   const rows = await Promise.all(tables.map(async (t) => [t, (await env.DB.prepare(`SELECT * FROM ${t}`).all()).results]));
   const audit = await env.DB.prepare("SELECT COALESCE(MAX(id), 0) AS n FROM audit").first<{ n: number }>();
   const media = await env.MEDIA_BUCKET.list({ prefix: "admin/" });
@@ -86,6 +92,9 @@ async function state(): Promise<string> {
 // missing guard would show up as a changed store, not as a 400.
 const bodyFor = (path: string): string => {
   if (path === "/api/admin/logos") return JSON.stringify({ key: "admin/logos/qa-logo.png", w: 10, h: 10 });
+  if (path.startsWith("/api/admin/tech") && !/upload|order/.test(path)) {
+    return JSON.stringify({ rev: 1, name: { ar: "س", en: "Pwned" }, type: "site", url: "https://evil.example" });
+  }
   if (path === "/api/admin/publish" || path === "/api/admin/discard") return JSON.stringify({});
   return JSON.stringify({ rev: 0, value: "pwned", ids: [], order: [] });
 };

@@ -18,6 +18,7 @@ export const CACHE = "public, max-age=31536000, immutable";
 /** admin/yyyy/mm/<id>.<ext>; a poster ends .poster.<ext>. */
 export const VIDEO_KEY_RE = /^admin\/\d{4}\/\d{2}\/[a-z0-9-]{1,60}\.(mp4|webm)$/;
 export const LOGO_PREVIEW_RE = /^admin\/logos\/[a-z0-9-]{1,60}\.(jpg|png|webp|avif)$/;
+export const TECH_PREVIEW_RE = /^admin\/tech\/[a-z0-9-]{1,60}\.(jpg|png|webp|avif)$/;
 export const ADMIN_KEY_RE = /^admin\/\d{4}\/\d{2}\/[a-z0-9-]{1,60}(\.poster)?\.(jpg|png|webp|avif|mp4|webm)$/;
 
 export function slug(name: string): string {
@@ -240,7 +241,7 @@ export async function mediaGet(env: Env, url: URL): Promise<Response> {
   } catch {
     return json({ error: "not found" }, 404);
   }
-  if (!ADMIN_KEY_RE.test(key) && !LOGO_PREVIEW_RE.test(key)) return json({ error: "not found" }, 404);
+  if (!ADMIN_KEY_RE.test(key) && !LOGO_PREVIEW_RE.test(key) && !TECH_PREVIEW_RE.test(key)) return json({ error: "not found" }, 404);
   const obj = await env.MEDIA_BUCKET.get(key);
   if (!obj) return json({ error: "not found" }, 404);
   // Only a stored type sniff() could have written is served as itself: an

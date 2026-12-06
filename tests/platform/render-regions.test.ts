@@ -8,7 +8,7 @@ import { changedRegions, mergedTables, onRegions, touchesRegions } from "../../w
 import { scriptJson } from "../../worker/src/render/text";
 import { fieldPath, mergeContent } from "../../worker/src/shared/merge.mjs";
 import { archiveBlock, fill, pageRegions, projectsLD, ldScript, regionInner, type Tables } from "../../worker/src/shared/regions.mjs";
-import { emptySnapshot, type GalleryItem, type Pair, type Snapshot } from "../../worker/src/store";
+import { DEFAULT_TECH, emptySnapshot, normTech, type GalleryItem, type Pair, type Snapshot, type TechProfile } from "../../worker/src/store";
 import defaults from "../../worker/src/generated/defaults.json";
 import registry from "../../worker/src/generated/registry.json";
 
@@ -25,6 +25,7 @@ const asset = async (file: File) => (await env.ASSETS.fetch(`${ORIGIN}/${file}`)
 const snap = (over: Partial<Snapshot>): Snapshot => ({ ...emptySnapshot(1), ...over });
 const text = (t: Record<string, Pair>) => snap({ text: t });
 const gallery = (g: GalleryItem[]) => snap({ gallery: g });
+const techSnap = (t: TechProfile[]) => snap({ tech: t });
 
 /** Only the region handlers, over the real asset. */
 async function regionsOnly(file: File, s: Snapshot): Promise<string> {
@@ -73,14 +74,13 @@ describe("the shared merge (shared/merge.mjs)", () => {
       pfVisit: { en: "Open it" },
       "testimonial.2.name": { ar: "اسم جديد" },
       "subcat.design.logos.descShort": { ar: "سطر" },
-      "project.1.tagline": { ar: "خط" },
       "meta.library.title": { ar: "عنوان" },
     }));
     expect(T.I18N.pfVisit).toEqual({ ar: D.I18N.pfVisit.ar, en: "Open it" });
     expect(D.TESTIMONIALS[2].name).toBeNull();
     expect(T.TESTIMONIALS[2].name).toEqual({ ar: "اسم جديد" });
     expect(T.SUBCATS.design[0].descShort.ar).toBe("سطر");
-    expect(T.PROJECTS[1].profile.tagline).toEqual({ ar: "خط", en: D.PROJECTS[1].profile.tagline.en });
+    expect(T.PROJECTS).toEqual(D.PROJECTS); // project.* keys are gone (migration 0005): the profiles are their own table
     expect(T.META.library.title.ar).toBe("عنوان");
     expect(JSON.stringify(D)).toBe(before);
   });
@@ -188,8 +188,11 @@ describe("regions re-rendered in the stream (render/regions.ts)", () => {
     expect(between(out, "archive")).toContain(`إعلانات رقمية <span class="acc-static-count">${ar(design.length - 1)}</span>`);
   });
 
-  it("a PROJECTS edit changes the library JSON-LD and the archive, and the home services block", async () => {
-    const s = text({ "project.0.name": { ar: "مشروع معدّل" }, "project.0.body": { ar: "نصّ" } });
+  it("a tech profile edit (snapshot tech) changes the library JSON-LD and the archive, and the home services block", async () => {
+    const list = DEFAULT_TECH.map(normTech);
+    list[0] = { ...list[0], name: { ...list[0].name, ar: "مشروع معدّل" }, body: { ...list[0].body, ar: "نصّ" } };
+    const s = techSnap(list);
+    expect(touchesRegions(s)).toBe(true);
     expect([...changedRegions(s, "library.html").keys()].sort()).toEqual(["archive", "ld"]);
     expect([...changedRegions(s, "index.html").keys()]).toEqual(["services"]);
     const out = await expectFill("library.html", s);

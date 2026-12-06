@@ -39,6 +39,30 @@ const TABLES: Record<string, Col[]> = {
     ["updated_at", "TEXT", 1, 0],
     ["updated_by", "TEXT", 1, 0],
   ],
+  tech: [
+    ["id", "TEXT", 1, 1],
+    ["name_ar", "TEXT", 1, 0],
+    ["name_en", "TEXT", 1, 0],
+    ["tagline_ar", "TEXT", 1, 0],
+    ["tagline_en", "TEXT", 1, 0],
+    ["desc_ar", "TEXT", 1, 0],
+    ["desc_en", "TEXT", 1, 0],
+    ["body_ar", "TEXT", 1, 0],
+    ["body_en", "TEXT", 1, 0],
+    ["type", "TEXT", 1, 0],
+    ["url", "TEXT", 1, 0],
+    ["date", "TEXT", 1, 0],
+    ["cover", "TEXT", 1, 0],
+    ["shots_json", "TEXT", 1, 0],
+    ["position", "INTEGER", 1, 0],
+    ["state", "TEXT", 1, 0],
+    ["published_json", "TEXT", 0, 0],
+    ["rev", "INTEGER", 1, 0],
+    ["created_at", "TEXT", 1, 0],
+    ["created_by", "TEXT", 1, 0],
+    ["updated_at", "TEXT", 1, 0],
+    ["updated_by", "TEXT", 1, 0],
+  ],
   clients: [
     ["id", "TEXT", 1, 1],
     ["name_ar", "TEXT", 1, 0],
@@ -109,6 +133,7 @@ const INDEXES: Record<string, [table: string, cols: string[]]> = {
   gallery_items_client: ["gallery_items", ["client_id"]],
   audit_at: ["audit", ["at"]],
   logos_position: ["logos", ["position", "id"]],
+  tech_position: ["tech", ["position", "id"]],
 };
 
 const db = () => env.DB;
