@@ -155,7 +155,7 @@ async function run(cfg) {
       await look(page, c, cfg, ".ed-bar", "U-02");
     });
 
-    await S(8, "gallery", "Gallery page: h1, summary with counts, add zone, rings, clients, cleanup, select, tabs, grid", async (c) => {
+    await S(8, "gallery", "Gallery page: h1, summary with counts, add zone, client logos, rings, cleanup, tabs, grid", async (c) => {
       await tapOrClick(page, '.ed-bar a[href="/admin/"]', cfg);
       await page.waitForURL(/\/admin\/$/);
       await tapOrClick(page, '.adm-links a[href="/admin/gallery/"]', cfg);
@@ -171,8 +171,8 @@ async function run(cfg) {
       c.note(JSON.stringify(d));
       c.ok(/^\d+ items, 0 changed and not published$/.test(d.sum), `summary "${d.sum}"`);
       c.ok(d.tiles > 0 && d.tabs.length > 0, "grid/tabs empty");
-      const g = await page.evaluate(() => ({ grid: Math.round(document.getElementById("grid").getBoundingClientRect().top + scrollY), clients: Math.round(document.getElementById("clients").getBoundingClientRect().top + scrollY), vh: innerHeight }));
-      c.note(`grid starts at ${g.grid}px = ${(g.grid / g.vh).toFixed(1)} screens; clients at ${(g.clients / g.vh).toFixed(1)} screens`);
+      const g = await page.evaluate(() => ({ grid: Math.round(document.getElementById("grid").getBoundingClientRect().top + scrollY), logos: Math.round(document.getElementById("logos").getBoundingClientRect().top + scrollY), vh: innerHeight }));
+      c.note(`grid starts at ${g.grid}px = ${(g.grid / g.vh).toFixed(1)} screens; client logos at ${(g.logos / g.vh).toFixed(1)} screens`);
       if (cfg.touch) c.known("U-08", g.grid < 3 * g.vh, `phone: the pictures start ${(g.grid / g.vh).toFixed(1)} screens down, under the ring panels`);
       await look(page, c, cfg, "body", "U-02");
     });

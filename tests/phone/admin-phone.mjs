@@ -1,11 +1,11 @@
 // Batch 1, admin on the phone: the admin pages measured in an iPhone-sized touch browser (390x844, isMobile, hasTouch).
 // Items: U-02 touch targets, U-08 gallery grid, U-11 toast, U-12 editor bar, U-17 popover, U-41 reorder note,
-// U-44 tick box, U-47 client row, U-52 confirm box, U-58 ring rows, and every admin dialog fitting 390 px.
+// U-52 confirm box, U-58 ring rows, and every admin dialog fitting 390 px.
 //   PORT=8787 node tests/phone/admin-phone.mjs                         WebKit (the QA harness's exe)
 //   PORT=8787 CHROMIUM=/path/to/chrome node tests/phone/admin-phone.mjs Chromium in phone emulation instead
 //   ONLY=editor|gallery limits the run to one page group.
 // Needs a running `npx wrangler dev --local --port $PORT` (ADMIN_DEV_BYPASS=1 in .dev.vars). Local only, never --remote.
-// Writes nothing: dialogs are opened and cancelled, a reorder is cancelled, the client list is a mocked response.
+// Writes nothing: dialogs are opened and cancelled, a reorder is cancelled, the logos list is a mocked response.
 // CDN_DIR=<folder holding gsap.min.js and ScrollTrigger.min.js> serves gsap from disk when the CDN is not reachable.
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -226,15 +226,6 @@ async function gallery(context, L) {
   check(`${L} U-02 unused files targets >= 44 px`, !small.length, small.join(", "));
   await page.locator("#cleanup-close").tap();
 
-  // U-44: select mode tick boxes
-  await page.locator("#select-toggle").tap();
-  await sleep(200);
-  const tick = await page.evaluate(() => { const t = document.querySelector("#grid .adm-tick"); if (!t) return null; const b = t.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; });
-  check(`${L} U-44 select tick box >= 44 px`, !!tick && tick[0] >= MIN && tick[1] >= MIN, String(tick));
-  small = await smallTargets(page, "#assign-bar");
-  check(`${L} U-02 assign bar targets >= 44 px`, !small.length, small.join(", "));
-  await page.locator("#select-toggle").tap();
-
   // U-41: tapping Earlier in a reorder does not shift the page (then Cancel: nothing is saved)
   const run = page.locator("#grid .adm-run").filter({ has: page.locator('[data-act="reorder"]:not([disabled])') }).first();
   await run.locator('[data-act="reorder"]').tap();
@@ -252,22 +243,20 @@ async function gallery(context, L) {
   check(`${L} U-02 reorder buttons >= 44 px`, !small.length, small.slice(0, 6).join(", "));
   await page.locator('[data-act="cancel-order"]').tap();
 
-  // U-47: a client row with long names (mocked list: no client is created anywhere)
-  await page.route("**/api/admin/clients", (r) => r.request().method() === "GET"
-    ? r.fulfill({ json: { clients: [{ id: "phone-check", name: { en: "Mukabbir Social Media Studio", ar: "استوديو مكبّر للتواصل الاجتماعي" }, rev: 1, published: false, changed: true, pieces: 4 }] } })
+  // the Client logos panel at 390 px (mocked list: no logo is created anywhere): rows inside the screen, targets >= 44 px
+  const PX = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+  await page.route("**/api/admin/logos", (r) => r.request().method() === "GET"
+    ? r.fulfill({ json: { logos: [0, 1, 2].map((i) => ({ id: "logo-phone" + i, key: "admin/logos/phone" + i + ".png", url: PX, preview: PX, w: 300 + i * 200, h: 100, position: i, rev: 1, published: false, changed: true })) } })
     : r.continue());
   await ready();
-  const row = await page.evaluate(() => {
-    const li = document.querySelector("#clients-list .adm-client");
-    if (!li) return null;
-    const names = li.querySelector(".adm-cnames").getBoundingClientRect(), ar = li.querySelector(".adm-cname-ar");
-    const lh = parseFloat(getComputedStyle(ar).lineHeight) || 20;
-    return { names: Math.round(names.width), row: Math.round(li.getBoundingClientRect().width), arLines: Math.round(ar.getBoundingClientRect().height / lh) };
+  const lrow = await page.evaluate(() => {
+    const ls = [...document.querySelectorAll("#logos-list .adm-logo")];
+    return { n: ls.length, inside: ls.every((l) => { const b = l.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth + 1; }) };
   });
-  check(`${L} U-47 client names get most of the row and the Arabic name is not 3 lines`, !!row && row.names >= row.row * 0.7 && row.arLines <= 2, JSON.stringify(row));
-  small = await smallTargets(page, "#clients");
-  check(`${L} U-02 clients targets >= 44 px`, !small.length, small.join(", "));
-  await page.unroute("**/api/admin/clients");
+  check(`${L} logos panel: 3 tiles, all inside the screen`, lrow.n === 3 && lrow.inside, JSON.stringify(lrow));
+  small = await smallTargets(page, "#logos");
+  check(`${L} U-02 logos targets >= 44 px`, !small.length, small.join(", "));
+  await page.unroute("**/api/admin/logos");
   await page.close();
 }
 

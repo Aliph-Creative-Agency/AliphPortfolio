@@ -17,7 +17,7 @@ const FILES = picked.length
   : [
       "tests/gallery/rings.test.ts",
       "tests/gallery/items.test.ts",
-      "tests/clients/routes.test.ts",
+      "tests/logos/logos.test.ts",
       "tests/platform/publish-cache.test.ts",
     ];
 const dir = path.join(ORCH, "runs");

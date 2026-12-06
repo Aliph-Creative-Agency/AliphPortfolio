@@ -200,6 +200,7 @@ function draw() {
 }
 
 function init() {
+  document.addEventListener("gallery:published", () => { if (!busy) loadLogos(); });
   const input = $("logos-file");
   const zone = $("logos-zone");
   const pick = () => { if (!busy) input.click(); };

@@ -30,6 +30,7 @@ function ask(note) {
       api.publish(c.token).then((r) => {
         if (r.status === 200) {
           dlg.close();
+          document.dispatchEvent(new Event("gallery:published"));
           state.textContent = "Published. The live site is now revision " + r.body.rev + ".";
           return refresh().then(() => { state.textContent = "Published. The live site is now revision " + r.body.rev + "."; });
         }
