@@ -1537,10 +1537,23 @@ const filmLoop = (() => {
   function run() {
     stop();
     if (prefersReduced || !ready || !onScreen) return;
-    const from = gsap.getProperty(filmScroll, "x") || 0;
+    /* 🔴 THE LOOP MAY ONLY START FROM INSIDE ITS BAND. hold()/focus() centre
+       the NEAREST copy of a frame, so every open-and-close of a frame (the
+       lightbox hands focus back to it) moved x by up to half a period, always
+       the same way, and run() then travelled one full period from wherever it
+       landed. Measured on a 390px RTL phone: the first frame's edge crept from
+       -447px to -89px over a few opens, and the next lap ran the track off the
+       far edge: a bare strip with two frames. Content is periodic, so shift
+       x by whole periods back into the seeded band (-2P, -P] of the leading
+       edge; pixel-identical, and the lap that follows always has frames. */
+    let from = gsap.getProperty(filmScroll, "x") || 0;
+    const lead = originX() + from;
+    let into = lead % period;
+    if (into > 0) into -= period;
+    from += (into - period) - lead;
     tween = gsap.fromTo(filmScroll,
       { x: from },
-      { x: from + dirSign() * period, duration: period / SPEED, ease: "none", repeat: -1 }
+      { x: from + dirSign() * period, duration: period / SPEED, ease: "none", repeat: -1, overwrite: true }
     );
   }
 
@@ -3670,6 +3683,9 @@ const lightbox = (() => {
     at = Math.max(0, group.indexOf(node));
     if (!group.length) return;
     lastFocus = document.activeElement;
+    /* a frame in the film strip opened by touch or mouse is not given focus back
+       on close: it would draw the keyboard ring on a pointer user */
+    if (lastFocus && lastFocus.closest && lastFocus.closest(".film-frame") && !lastFocus.matches(":focus-visible")) lastFocus = null;
     /* ⚠️ The chrome is built ONCE, lazily, on the first open — so its three
        aria-labels froze in whatever language that was. Re-stated here, which
        is the only moment they can be wrong. */
@@ -3826,6 +3842,8 @@ const mediaKeys = (() => {
     items.forEach((el, i) => { el.tabIndex = i === to ? 0 : -1; });
   }
 
+  const focusVisible = (el) => { try { return el.matches(":focus-visible"); } catch { return true; } };
+
   function wire(field) {
     const hosts = [...document.querySelectorAll(field.host)];
     if (!hosts.length) return;
@@ -3878,7 +3896,10 @@ const mediaKeys = (() => {
     host.addEventListener("focusin", (e) => {
       const at = items.indexOf(e.target.closest(field.item));
       if (at >= 0) rove(items, at);
-      if (field.host === ".film-group") filmLoop.hold(e.target.closest(field.item));
+      /* Only a KEYBOARD focus holds the strip and draws the ring. A tap or click
+         also focuses the frame, and the lightbox hands focus back on close: the
+         accent ring then sat on the last frame opened and the strip stopped. */
+      if (field.host === ".film-group" && focusVisible(e.target)) filmLoop.hold(e.target.closest(field.item));
     });
     host.addEventListener("focusout", (e) => {
       if (host.contains(e.relatedTarget)) return;
