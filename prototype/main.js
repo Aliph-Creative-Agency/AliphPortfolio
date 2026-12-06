@@ -4265,8 +4265,9 @@ function setupLogos() {
   track.querySelectorAll(".ll-set[aria-hidden]").forEach((e) => e.remove());
   sec.classList.remove("ll-run");
   view.removeAttribute("tabindex");
-  const w = set.getBoundingClientRect().width;
-  if (!w || w <= view.clientWidth + 1) return;
+  const sw = set.getBoundingClientRect().width;
+  if (!sw || sw <= view.clientWidth + 1) return; /* fits: centred by CSS, no copy, no animation */
+  const w = sw + (parseFloat(getComputedStyle(set).columnGap) || 0); /* the loop adds a trailing gap (.ll-run) */
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { view.tabIndex = 0; return; }
   const copy = set.cloneNode(true);
   copy.setAttribute("aria-hidden", "true");

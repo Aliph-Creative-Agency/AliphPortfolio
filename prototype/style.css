@@ -5711,20 +5711,22 @@ body.sheet-open { overflow: hidden; }
 
 /* logos */
 /* The client logos strip above the archive on /library (worker/src/render/logos.ts writes it, main.js setupLogos
-   runs it). One row, the logos in their own colours (no filter, no opacity, no hover change), one height, the
-   width from each picture's own ratio (the width/height attributes). The strip's height is fixed by CSS, so the
-   page does not move when the pictures or the script arrive. */
-.lib-logos { --ll-h: 40px; --ll-gap: 2.5rem; background: var(--cream); border-top: var(--hair); border-bottom: var(--hair); padding-block: 0.9rem; }
+   runs it). One row, the logos in their own colours (no filter, no opacity, no hover change). Optical sizing: the
+   Worker gives each logo its desktop size (--lw/--lh, px, same visual area per logo); --ll-k scales it on phones.
+   The band height is fixed by CSS, so the page does not move when the pictures or the script arrive. When the set
+   fits it is centred and still; when it overflows main.js adds a copy and .ll-run (the endless loop). */
+.lib-logos { --ll-k: 0.6; --ll-h: calc(80px * var(--ll-k)); --ll-gap: 2rem; background: var(--cream); border-top: var(--hair); border-bottom: var(--hair); padding-block: 1rem; }
 .lib-logos .ll-scroll { overflow: hidden; block-size: var(--ll-h); }
-.lib-logos .ll-track { display: flex; inline-size: max-content; block-size: var(--ll-h); }
-.lib-logos .ll-set { display: flex; flex: none; align-items: center; }
-.lib-logos .ll-set img { flex: none; display: block; block-size: var(--ll-h); inline-size: auto; max-inline-size: none; margin-inline-end: var(--ll-gap); }
+.lib-logos .ll-track { display: flex; justify-content: center; inline-size: max-content; min-inline-size: 100%; block-size: var(--ll-h); }
+.lib-logos .ll-set { display: flex; flex: none; align-items: center; gap: var(--ll-gap); }
+.lib-logos.ll-run .ll-set { padding-inline-end: var(--ll-gap); }
+.lib-logos .ll-set img { flex: none; display: block; max-inline-size: none; inline-size: calc(var(--lw) * var(--ll-k) * 1px); block-size: calc(var(--lh) * var(--ll-k) * 1px); }
 .lib-logos.ll-run .ll-track { animation: ll-run-ltr var(--ll-dur, 60s) linear infinite; }
 html[dir="rtl"] .lib-logos.ll-run .ll-track { animation-name: ll-run-rtl; }
 .lib-logos.ll-run:hover .ll-track, .lib-logos.ll-run:focus-within .ll-track { animation-play-state: paused; }
 @keyframes ll-run-ltr { to { transform: translate3d(calc(var(--ll-w) * -1), 0, 0); } }
 @keyframes ll-run-rtl { to { transform: translate3d(var(--ll-w), 0, 0); } }
-@media (min-width: 1024px) { .lib-logos { --ll-h: 56px; --ll-gap: 4rem; padding-block: 1.2rem; } }
+@media (min-width: 1024px) { .lib-logos { --ll-k: 1; --ll-gap: 4.5rem; padding-block: 1.6rem; } }
 @media (prefers-reduced-motion: reduce) {
   .lib-logos .ll-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .lib-logos .ll-scroll::-webkit-scrollbar { display: none; }
