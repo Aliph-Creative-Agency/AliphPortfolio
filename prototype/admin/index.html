@@ -9,43 +9,62 @@
 <link rel="stylesheet" href="/admin/admin.css">
 </head>
 <body class="admin">
-<header class="adm-bar">
-  <span class="adm-brand">Aliph admin</span>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+  <symbol id="i-media" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="1"/><path d="M3.5 15.5l5-4.5 4 3.5 3-2.5 5 4"/><circle cx="15.5" cy="9.5" r="1.4"/></symbol>
+  <symbol id="i-tech" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="1"/><path d="M3 8h18M9 20h6M12 16.5V20"/></symbol>
+  <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="1"/><path d="M4 9h16M4 14.5h16M10 9v11.5"/></symbol>
+  <symbol id="i-hist" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5"/><path d="M4 4v4.5h4.5M12 8v4.5l3 2"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8M17 14v5H5V7h5"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+</svg>
+<header class="adm-top"><div class="adm-wrap">
+  <a class="adm-brandl" href="/admin/"><b>Aliph</b><span>admin</span></a>
   <span class="adm-who" id="who" aria-live="polite">&nbsp;</span>
-</header>
-<main class="adm-main">
-  <h1>Edit the site</h1>
-  <p class="adm-lede">Open a page in edit mode and click any text. Changes save as a draft; nothing is live until you publish.</p>
-
-  <p class="adm-changes" id="changes" data-count="">Draft changes: <b id="changes-n">&ndash;</b></p>
-  <p class="adm-lede" id="where-publish">To make them live, press <b>Publish</b>: it is in the dark bar at the bottom of every edit page (Home, About, Library) and at the top of the Gallery, and it shows how many changes will go live.</p>
-
-  <ul class="adm-links">
-    <li><a href="/admin/edit/"><b>Home</b><span>Edit text on the home page</span></a></li>
-    <li><a href="/admin/edit/about"><b>About</b><span>Edit text on the about page</span></a></li>
-    <li><a href="/admin/edit/library"><b>Library</b><span>Edit text on the library page</span></a></li>
-    <li><a href="/admin/gallery/"><b>Gallery</b><span>Pictures, films and the home ring</span></a></li>
-    <li><a href="/admin/edit/?history"><b>History</b><span>Published revisions; restore one into the draft</span></a></li>
+</div></header>
+<main class="adm-main"><div class="adm-wrap">
+  <header class="adm-ph"><div><h1>Edit the site</h1><p class="adm-lede">Changes save as a draft. Nothing goes live until you press Publish.</p></div></header>
+  <ul class="adm-tiles" aria-label="Manage">
+    <li><a class="adm-tile-o" href="/admin/edit/"><span class="adm-ic"><svg class="adm-i"><use href="#i-edit"/></svg></span><b>Edit website</b><small>Change the text on any page</small><svg class="adm-i adm-go"><use href="#i-arrow"/></svg></a></li>
+    <li><a class="adm-tile-o" href="/admin/gallery/"><span class="adm-ic"><svg class="adm-i"><use href="#i-media"/></svg></span><b>Media</b><small>Designs, films, photos and client logos</small><svg class="adm-i adm-go"><use href="#i-arrow"/></svg></a></li>
+    <li><a class="adm-tile-o" href="/admin/gallery/#tech"><span class="adm-ic"><svg class="adm-i"><use href="#i-tech"/></svg></span><b>Tech solutions</b><small>Website and app profiles</small><svg class="adm-i adm-go"><use href="#i-arrow"/></svg></a></li>
+    <li id="tile-reviews" hidden><a class="adm-tile-o" href="#" target="_blank" rel="noopener noreferrer"><span class="adm-ic"><svg class="adm-i"><use href="#i-sheet"/></svg></span><b>Client reviews</b><small>The reviews sheet, opens in a new tab</small><svg class="adm-i adm-go"><use href="#i-ext"/></svg></a></li>
+    <li><a class="adm-tile-o" href="/admin/edit/?history"><span class="adm-ic"><svg class="adm-i"><use href="#i-hist"/></svg></span><b>History</b><small>Published versions; restore an old one</small><svg class="adm-i adm-go"><use href="#i-arrow"/></svg></a></li>
   </ul>
-</main>
+  <div class="adm-pubbar">
+    <section class="adm-pubbox" id="pubbox" aria-label="Publish">
+      <div class="adm-pubrow">
+        <p class="adm-pubn" role="status" aria-live="polite"><b id="pub-n">&ndash;</b><span id="pub-l">draft changes</span></p>
+        <span class="adm-pubnote" id="pub-note">Nothing is live until you publish.</span>
+        <button class="adm-btn adm-btn-pub" id="pub-btn" type="button" disabled>Publish</button>
+      </div>
+      <div class="adm-pubask" role="group" aria-labelledby="ask-h">
+        <p id="ask-h" tabindex="-1">Publish changes to the live site?</p>
+        <ul id="ask-list"></ul>
+        <p class="adm-pubmsg" id="pub-msg" role="status" aria-live="polite"></p>
+        <small>Visitors see them within a minute. History can restore an earlier version.</small>
+        <div class="adm-row"><button class="adm-btn adm-btn-ghost" id="pub-no" type="button">Cancel</button><button class="adm-btn adm-btn-pub" id="pub-yes" type="button">Publish now</button></div>
+      </div>
+    </section>
+  </div>
+</div></main>
+<script src="/admin/editor-api.js"></script>
+<script src="/admin/pubbar.js"></script>
 <script>
 (function () {
   var who = document.getElementById("who");
   fetch("/api/admin/whoami", { credentials: "same-origin" })
     .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (j) { who.textContent = j && j.email ? "Signed in as " + j.email : ""; })
-    .catch(function () { who.textContent = ""; });
-  /* the draft-changes count: what Publish would make live (E-06b) */
-  var box = document.getElementById("changes"), n = document.getElementById("changes-n");
-  fetch("/api/admin/changes", { credentials: "same-origin" })
-    .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (j) {
-      if (!j || !j.changes) return;
-      var g = j.changes.filter(function (c) { return c.section === "gallery" || c.section === "logos"; }).length;
-      n.textContent = String(j.changes.length) + (g ? " (gallery " + g + ")" : "");
-      box.setAttribute("data-count", String(j.changes.length));
+      who.textContent = j && j.email ? "Signed in as " + j.email : "";
+      /* the reviews sheet link lives in a Worker secret, never in the repo; no secret, no tile */
+      if (j && typeof j.reviewsUrl === "string" && /^https:\/\//.test(j.reviewsUrl)) {
+        var li = document.getElementById("tile-reviews");
+        li.querySelector("a").href = j.reviewsUrl;
+        li.hidden = false;
+      }
     })
-    .catch(function () {});
+    .catch(function () { who.textContent = ""; });
 })();
 </script>
 </body>
