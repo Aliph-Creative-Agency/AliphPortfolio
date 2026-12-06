@@ -1,6 +1,9 @@
 // Admin on a desktop screen (1600x900) after the round-2 fixes:
 //   - the admin type is big enough to read on a PC (dashboard, gallery, editor chrome), and the phone sizes stay;
-//   - the gallery's sections come in the order Add files, Client logos, the pictures (tabs + grid), Ring picks, Unused files;
+//   - the Media page's sections come in the order jump chips, Add files, Client logos, the pictures (grid),
+//     Tech solutions, Home ring, Unused files (design B, one run of sections);
+// Type sizes follow design B (dashboard redesign, 2026-12): from 1024 px the root is 112.5% (18 px), body text 18 px,
+// buttons and lines .9375rem, the small print .8125rem; a phone keeps the 16 px root. (Round 2 had 125% / 20 px.)
 //   - on /admin/edit/about a clipping's caption opens the TEXT editor (cap1..cap3), the picture still opens the
 //     picture drawer, and neither opens the site's lightbox.
 //   PORT=8787 node tests/clarity/admin-desktop.mjs                          WebKit (the QA harness's exe)
@@ -44,11 +47,11 @@ async function sizes() {
   const desk = await context(false), page = await desk.newPage();
   await page.goto(ORIGIN + "/admin/", { waitUntil: "load" });
   const d = { lede: await px(page, ".adm-lede"), card: await px(page, ".adm-tile-o small"), who: await px(page, ".adm-who") };
-  check(`${L} PC dashboard: body text at least 19 px, the smallest at least 17 px`, d.lede >= 19 && d.card >= 17 && d.who >= 17, JSON.stringify(d));
+  check(`${L} PC dashboard: body text at least 18 px, lines at least 16.5 px, the smallest at least 14 px`, d.lede >= 18 && d.card >= 16.5 && d.who >= 14, JSON.stringify(d));
   await page.goto(ORIGIN + "/admin/gallery/", { waitUntil: "load" });
   await page.waitForSelector("#grid .adm-tile", { timeout: 30000 });
   const g = { body: await px(page, "body"), btn: await px(page, ".adm-btn"), meta: await px(page, "#grid .adm-meta"), sub: await px(page, ".adm-sub") };
-  check(`${L} PC gallery: body text at least 17 px, tile labels at least 14 px`, g.body >= 17 && g.btn >= 17 && g.sub >= 17 && g.meta >= 14, JSON.stringify(g));
+  check(`${L} PC gallery: body text at least 18 px, buttons and sub-lines at least 16.5 px, tile labels at least 14 px`, g.body >= 18 && g.btn >= 16.5 && g.sub >= 16.5 && g.meta >= 14, JSON.stringify(g));
   check(`${L} PC gallery: nothing scrolls sideways`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await editorReady(page, "/admin/edit/");
   const e = { bar: await px(page, ".ed-bar button"), chip: await px(page, ".ed-chip") };
@@ -61,7 +64,7 @@ async function sizes() {
   const ph = { body: await px(pp, "body") };
   await pp.goto(ORIGIN + "/admin/", { waitUntil: "load" });
   ph.lede = await px(pp, ".adm-lede");
-  check(`${L} phone sizes unchanged (gallery body 14 px, dashboard text 16 px)`, ph.body === 14 && ph.lede === 16, JSON.stringify(ph));
+  check(`${L} phone sizes: the PC step does not apply (gallery body 16 px, dashboard text 16 px)`, ph.body === 16 && ph.lede === 16, JSON.stringify(ph));
   await phone.close();
 }
 
@@ -71,15 +74,16 @@ async function order() {
     const ctx = await context(phone), page = await ctx.newPage();
     await page.goto(ORIGIN + "/admin/gallery/", { waitUntil: "load" });
     await page.waitForSelector("#grid .adm-tile", { timeout: 30000 });
+    await page.evaluate(() => document.querySelectorAll("details.adm-fold").forEach((d) => { d.open = true; })); // Home ring, Unused files fold
     await page.waitForSelector(".adm-ring-box");
     // in the order they are on the screen, top to bottom
     const seen = await page.evaluate(() => [
-      ["add", ".adm-add"], ["logos", "#logos"], ["pictures", "#chips"], ["grid", "#grid"], ["rings", "#rings"], ["unused", ".adm-clean"],
+      ["chips", "#chips"], ["add", ".adm-add"], ["logos", "#logos"], ["grid", "#grid"], ["tech", "#tech"], ["rings", "#rings"], ["unused", ".adm-clean"],
     ].map(([n, s]) => [n, document.querySelector(s).getBoundingClientRect().top + scrollY]).sort((a, b) => a[1] - b[1]).map((x) => x[0]));
-    const want = ["add", "logos", "pictures", "grid", "rings", "unused"];
-    check(`${L} ${phone ? "phone" : "PC"} gallery order: Add files, Client logos, pictures, Ring picks, Unused files`, JSON.stringify(seen) === JSON.stringify(want), seen.join(" > "));
+    const want = ["chips", "add", "logos", "grid", "tech", "rings", "unused"];
+    check(`${L} ${phone ? "phone" : "PC"} Media order: jump chips, Add files, Client logos, pictures, Tech solutions, Home ring, Unused files`, JSON.stringify(seen) === JSON.stringify(want), seen.join(" > "));
     // the screen order is the document order too (keyboard and screen readers follow it)
-    const dom = await page.evaluate(() => [".adm-add", "#logos", "#chips", "#grid", "#rings", ".adm-clean"].map((s) => document.querySelector(s))
+    const dom = await page.evaluate(() => ["#chips", ".adm-add", "#logos", "#grid", "#tech", "#rings", ".adm-clean"].map((s) => document.querySelector(s))
       .every((e, i, a) => i === 0 || (a[i - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)));
     check(`${L} ${phone ? "phone" : "PC"} gallery: the document order matches`, dom);
     await ctx.close();

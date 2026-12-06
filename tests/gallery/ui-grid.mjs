@@ -46,17 +46,17 @@ const setup = await page.evaluate(async () => {
 await page.reload();
 await page.waitForSelector(".adm-tile");
 
-// Every item appears exactly once in its category (count across both tabs, compare with the API).
+// Every item appears exactly once in its category (one page of sections: count each category's sections, compare with the API).
 const api = await page.evaluate(async () => (await (await fetch("/api/admin/gallery")).json()).items);
 const seen = {};
 for (const cat of ["design", "photo"]) {
-  await page.waitForTimeout(50); // no category tabs: every section is on the page
-  const ids = await page.$$eval(".adm-tile", (els) => els.map((e) => e.dataset.id));
+  const ids = await page.$$eval(`.adm-run[data-cat="${cat}"] .adm-tile`, (els) => els.map((e) => e.dataset.id));
   seen[cat] = ids;
   check(`${cat}: no tile twice`, new Set(ids).size === ids.length);
   check(`${cat}: tile count = API items of that cat`, ids.length === api.filter((i) => i.cat === cat).length, `${ids.length}`);
 }
-check("every item shown exactly once overall", seen.design.length + seen.photo.length === api.length, `${seen.design.length}+${seen.photo.length}=${api.length}`);
+const pageTiles = await page.locator("#grid .adm-tile").count();
+check("every item shown exactly once overall", seen.design.length + seen.photo.length === api.length && pageTiles === api.length, `${seen.design.length}+${seen.photo.length}=${api.length} (page ${pageTiles})`);
 
 const tile = (id) => page.locator(`.adm-tile[data-id="${setup[id]}"]`);
 await page.waitForTimeout(50); // no category tabs: every section is on the page
@@ -73,7 +73,8 @@ check("upload lives in the photos run", (await page.locator('.adm-run[data-run="
 await dummyUp.scrollIntoViewIfNeeded();
 await page.waitForTimeout(500);
 check("upload thumb fell back to /api/admin/media/", (await dummyUp.locator(".adm-pic").getAttribute("src")).includes("/api/admin/media/admin/"));
-check("video runs before photos", (await page.$$eval(".adm-run", (s) => s.map((x) => x.dataset.run))).join() === "videos,photos");
+check("Films (videos) run before Photos", (await page.$$eval('.adm-run[data-cat="photo"]', (s) => s.map((x) => x.dataset.run))).join() === "videos,photos");
+check("design before photo, sections headed Digital ads / Films / Photos", (await page.$$eval("#grid .adm-run h2", (s) => s.map((x) => x.firstChild.textContent.trim()))).join() === "Digital ads,Films,Photos");
 await page.screenshot({ path: path.join(OUT, "grid-1440.png") });
 
 await page.waitForTimeout(50); // no category tabs: every section is on the page

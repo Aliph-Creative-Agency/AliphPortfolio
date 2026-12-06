@@ -98,6 +98,7 @@ async function run(label, launch, vp, touch) {
     // ---- the cards
     await page.goto(PANEL, { waitUntil: "load" });
     await page.waitForFunction(() => document.querySelectorAll("#tech-list > li").length === 3, null, { timeout: 15000 });
+    await page.locator("#tech-list").scrollIntoViewIfNeeded(); // on the Media page the panel sits below the grid: lazy covers load in view
     await page.waitForFunction(() => [...document.querySelectorAll("#tech-list .tk-cov img")].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 15000 }).catch(() => {});
     const c0 = await page.evaluate(() => [...document.querySelectorAll("#tech-list > li")].map((li) => ({
       id: li.dataset.id, en: li.querySelector("h3").textContent, ar: li.querySelector(".tk-ar").textContent, arDir: li.querySelector(".tk-ar").dir,
@@ -203,7 +204,10 @@ async function run(label, launch, vp, touch) {
     check(`${label} stale save: told someone else saved it; the edits are still in the form`, (await page.inputValue("#tech-f-tagline-en")) === "App · Field notes, offline");
     await tap(page, page.locator("#tech-save"), touch);
     await waitText(page, "#tech-note", /Saved “Atlas Test”/);
-    check(`${label} Save again replaces their version`, (await list(R)).find((p) => p.id === made.id).tagline.en === "App · Field notes, offline");
+    // the note still says "Saved" from the first save: wait for the server to have the second
+    let again = "";
+    for (let k = 0; k < 20 && again !== "App · Field notes, offline"; k++) { again = (await list(R)).find((p) => p.id === made.id).tagline.en; if (again !== "App · Field notes, offline") await page.waitForTimeout(250); }
+    check(`${label} Save again replaces their version`, again === "App · Field notes, offline", again);
 
     // Cancel with unsaved edits asks first
     await page.fill("#tech-f-desc-en", "Unsaved words");
@@ -280,8 +284,10 @@ async function run(label, launch, vp, touch) {
     // ---- put the seed back, publish: /library is as it was
     check(`${label} back to the seed and published`, [200, 204].includes(await reset(R, SEED)));
     const libAfter = await (await R.get(ORIGIN + "/library")).text();
-    const strip = (s) => s.replace(/<script id="aliph-content"[\s\S]*?<\/script>/, "").replace(/\s+/g, " ");
-    check(`${label} /library matches the start again`, strip(libAfter) === strip(libBefore) && !libAfter.includes("Atlas Test"));
+    const strip = (s) => s.replace(/<script[^>]*id="aliph-content"[\s\S]*?<\/script>/, "").replace(/\s+/g, " ");
+    const sa = strip(libAfter), sb = strip(libBefore);
+    let at = 0; while (at < sa.length && sa[at] === sb[at]) at++;
+    check(`${label} /library matches the start again`, sa === sb && !libAfter.includes("Atlas Test"), sa === sb ? "" : `differs at ${at}: before «${sb.slice(at - 80, at + 120)}» after «${sa.slice(at - 80, at + 120)}»`);
     const errs = w.errors.filter((e) => !/status of 409/.test(e)); // the stale save above is a 409 on purpose
     check(`${label} admin page: no console errors (the deliberate 409 aside)`, !errs.length, errs.join(" | "));
   } catch (e) {

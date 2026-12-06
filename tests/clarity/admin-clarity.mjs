@@ -265,7 +265,8 @@ async function phoneProgress(ctx) {
       const row = document.querySelector('#add-rows .adm-row[data-status="uploading"]');
       if (!row) return null;
       const b = row.getBoundingClientRect(), go = document.getElementById("add-go").getBoundingClientRect();
-      return { btn: document.getElementById("add-go").textContent.trim(), rowIn: b.top >= 0 && b.bottom <= innerHeight, btnIn: go.top >= 0 && go.bottom <= innerHeight };
+      const bar = document.querySelector(".adm-pubbar"), floor = bar ? Math.min(innerHeight, bar.getBoundingClientRect().top) : innerHeight; // not under the sticky Publish bar
+      return { btn: document.getElementById("add-go").textContent.trim(), rowIn: b.top >= 0 && b.bottom <= floor + 0.5, btnIn: go.top >= 0 && go.bottom <= innerHeight };
     });
     if (s) seen.push(s);
     else if (seen.length) break; // the batch is over
