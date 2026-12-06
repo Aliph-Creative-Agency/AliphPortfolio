@@ -20,8 +20,9 @@ html { font-size: 100%; background: var(--cream); color: var(--ink); -webkit-tex
 body.admin, body.adm { margin: 0; min-height: 100vh; overflow: auto; overflow-x: hidden; background: var(--cream); color: var(--ink);
   font: 400 1rem/1.45 var(--font-body); }
 body.admin::before, body.admin::after, body.adm::before, body.adm::after { content: none; }
-body.admin button, body.admin input, body.admin select, body.admin textarea,
-body.adm button, body.adm input, body.adm select, body.adm textarea { font: inherit; color: inherit; }
+/* element weight (0,0,1), as in the B mock: it beats style.css's element rules (loaded first) and loses to every
+   class (.adm-btn, .tk-btn...). Scoped with body.adm it outranked them, and a primary button's text came out ink on ink. */
+:where(body.admin, body.adm) :is(button, input, select, textarea) { font: inherit; color: inherit; }
 body.admin :focus-visible, body.adm :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 [tabindex="-1"]:focus { outline: none; }
 .adm-vh { position: absolute !important; inset: 0; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -52,7 +53,7 @@ body.admin { --wrap: 60rem; }
 .adm-wrap { max-inline-size: var(--wrap); margin-inline: auto; inline-size: 100%; }
 .adm-top { background: var(--ink); color: var(--on-ink); padding: 0 var(--pad); }
 .adm-top .adm-wrap { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-block-size: 3.5rem; }
-.adm-brandl { display: flex; align-items: baseline; gap: var(--s2); text-decoration: none; color: inherit; }
+.adm-brandl { display: flex; align-items: baseline; gap: var(--s2); padding-block: calc((var(--tap) - 1.375rem) / 2); text-decoration: none; color: inherit; } /* a 44 px tap target */
 .adm-brandl b { font: 800 1.375rem/1 var(--font-display); }
 .adm-brandl span, .adm-who { font-size: .8125rem; color: var(--on-ink-mute); }
 .adm-who { overflow-wrap: anywhere; text-align: end; }
