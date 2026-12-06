@@ -50,6 +50,7 @@ await page.route("https://media.aliphcreative.com/admin/**", (r) =>
 
 await page.goto(ORIGIN + "/admin/gallery/");
 await page.waitForSelector(".adm-tile");
+await page.evaluate(() => document.querySelectorAll("details.adm-fold").forEach((d) => { d.open = true; })); // Unused files is a folded panel
 
 // Nothing to clean: a note, no dialog.
 list = { files: [], totalSize: 0 };

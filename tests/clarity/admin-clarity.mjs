@@ -50,7 +50,7 @@ async function dashboard(ctx) {
   const page = await ctx.newPage();
   await page.goto(ORIGIN + "/admin/", { waitUntil: "load" });
   const text = await page.locator("main").innerText();
-  check(`${L} U-01 the dashboard says where Publish is`, /Publish/.test(text) && /bar/i.test(text) && /Gallery/.test(text), JSON.stringify(text.slice(0, 160)));
+  check(`${L} U-01 the dashboard says where Publish is`, /Publish/.test(text) && (await page.locator("#pub-btn").count()) === 1, JSON.stringify(text.slice(0, 160)));
   await page.close();
 }
 

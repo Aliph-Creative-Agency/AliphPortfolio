@@ -49,7 +49,7 @@ async function run(cfg) {
   const gallery = async () => {
     await page.goto(ORIGIN + "/admin/gallery/", { waitUntil: "load" });
     await page.waitForFunction(() => /items,/.test(document.getElementById("summary").textContent), null, { timeout: 15000 });
-    await tapOrClick(page, '#tabs button[data-cat="photo"]', cfg); await page.waitForTimeout(800);
+    await Promise.resolve(); await page.waitForTimeout(800);
   };
   const editor = async (q = "") => {
     await page.goto(ORIGIN + "/admin/edit/" + q, { waitUntil: "load" });

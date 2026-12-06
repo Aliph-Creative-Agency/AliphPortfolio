@@ -104,7 +104,7 @@ async function run(cfg) {
   try {
     await S(1, "dashboard-home", "Dashboard: tap Home; the editor loads with its bar usable at 390", async (c) => {
       await page.goto(ORIGIN + "/admin/", { waitUntil: "load" });
-      await page.waitForFunction(() => document.getElementById("changes-n")?.textContent.trim() !== "–", null, { timeout: 5000 }).catch(() => {});
+      await page.waitForFunction(() => document.getElementById("pub-n")?.textContent.trim() !== "–", null, { timeout: 5000 }).catch(() => {});
       const r = await tap('a[href="/admin/edit/"]', "Dashboard card: Home");
       c.note(`Home card ${JSON.stringify(r)}`);
       await page.waitForSelector(".ed-bar", { timeout: 15000 }); await page.waitForTimeout(2500);
@@ -247,7 +247,7 @@ async function run(cfg) {
     });
 
     await S(11, "alt-photo-1", "Photo tab, tap photo-1, tap the alt fields and type AR/EN, tap Save details, tap Close; Save details above the keyboard line", async (c) => {
-      await tap('#tabs button[data-cat="photo"]', "Gallery tab: Photo"); await page.waitForTimeout(600);
+      await Promise.resolve(); await page.waitForTimeout(600);
       await tap(tile("photo-1"), "Gallery tile: photo-1");
       await page.waitForSelector("#drawer[open] #d-save", { timeout: 6000 }); await page.waitForTimeout(500);
       await tap("#d-alt-ar", "Drawer: Alt text (Arabic)"); await page.keyboard.type(ALT1.ar, { delay: 25 });
@@ -386,7 +386,7 @@ async function run(cfg) {
 
     await S(19, "reload-admin", "reload the gallery: summary '0 changed', the saved order and alt are still there", async (c) => {
       await page.goto(ORIGIN + "/admin/gallery/", { waitUntil: "load" }); await waitGallery();
-      await tap('#tabs button[data-cat="photo"]', "Gallery tab: Photo"); await page.waitForTimeout(600);
+      await Promise.resolve(); await page.waitForTimeout(600);
       const s = (await page.locator("#summary").textContent()).trim();
       c.note(`summary "${s}"`);
       c.ok(/, 0 changed and not published$/.test(s), `summary "${s}"`);

@@ -201,6 +201,7 @@ function draw() {
   list.replaceChildren(...logos.map(tile));
   $("logos-empty").hidden = logos.length > 0;
   $("logos-count").textContent = logos.length ? `(${logos.length})` : "";
+  document.dispatchEvent(new CustomEvent("logos:drawn", { detail: logos.length }));
   $("logos-add").disabled = busy;
   $("logos-zone").setAttribute("aria-disabled", busy ? "true" : "false");
 }

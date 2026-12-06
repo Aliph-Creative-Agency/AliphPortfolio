@@ -99,7 +99,7 @@ check("3 WebP images + 1 mp4 in R2", types.filter((t) => t === "image/webp").len
 const pk = /(admin\/.+)$/.exec(vid.thumb)[1];
 check("poster is WebP in R2", (await ctx.request.get(`${ORIGIN}/api/admin/media/${pk}`)).headers()["content-type"] === "image/webp");
 check("all 4 photo, ratio + date set", items.every((i) => i.cat === "photo" && i.ratio > 0 && i.date));
-await page.click('.adm-tab[data-cat="photo"]');
+await page.waitForTimeout(50); // no category tabs: every section is on the page
 check("grid shows the 4 tiles marked changed", (await page.locator('.adm-tile[data-changed="1"]').evaluateAll((e, ids) => e.filter((x) => ids.includes(x.dataset.id)).length, items.map((i) => i.id))) === 4);
 await page.screenshot({ path: path.join(OUT, "add-done-1440.png") });
 

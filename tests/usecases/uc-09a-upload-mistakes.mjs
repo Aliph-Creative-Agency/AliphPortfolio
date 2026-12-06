@@ -61,7 +61,7 @@ async function run(cfg) {
       await page.waitForTimeout(1200);
       keepId = (await api()).items.find((x) => !ids0.has(x.id))?.id;
       c.ok(!!keepId, "no new item");
-      await tapOrClick(page, '#tabs button[data-cat="photo"]', cfg); await page.waitForTimeout(600);
+      await Promise.resolve(); await page.waitForTimeout(600);
       await page.locator(`.adm-tile[data-id="${keepId}"]`).first().scrollIntoViewIfNeeded().catch(() => {});
       await tapOrClick(page, `.adm-tile[data-id="${keepId}"]`, cfg);
       await page.waitForSelector("#drawer[open] #d-save", { timeout: 6000 }); await page.waitForTimeout(400);
@@ -227,7 +227,7 @@ async function run(cfg) {
 
     await S(8, "reload-readback", "reload gallery + editor: photo-1 with alt 'keep me' present, no empty tiles, hero1 draft = typed text; public /library unchanged AR+EN", async (c) => {
       await open();
-      await page.locator('#tabs button[data-cat="photo"]').first().click(); await page.waitForTimeout(600);
+      await Promise.resolve(); await page.waitForTimeout(600);
       const j = await api();
       const p1 = j.items.find((x) => x.id === keepId);
       c.ok(!!p1 && p1.alt.en === "keep me", `photo-1 ${JSON.stringify(p1 && p1.alt)}`);

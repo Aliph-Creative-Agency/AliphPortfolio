@@ -50,7 +50,7 @@ await page.waitForSelector(".adm-tile");
 const api = await page.evaluate(async () => (await (await fetch("/api/admin/gallery")).json()).items);
 const seen = {};
 for (const cat of ["design", "photo"]) {
-  await page.click(`.adm-tab[data-cat="${cat}"]`);
+  await page.waitForTimeout(50); // no category tabs: every section is on the page
   const ids = await page.$$eval(".adm-tile", (els) => els.map((e) => e.dataset.id));
   seen[cat] = ids;
   check(`${cat}: no tile twice`, new Set(ids).size === ids.length);
@@ -59,7 +59,7 @@ for (const cat of ["design", "photo"]) {
 check("every item shown exactly once overall", seen.design.length + seen.photo.length === api.length, `${seen.design.length}+${seen.photo.length}=${api.length}`);
 
 const tile = (id) => page.locator(`.adm-tile[data-id="${setup[id]}"]`);
-await page.click('.adm-tab[data-cat="photo"]');
+await page.waitForTimeout(50); // no category tabs: every section is on the page
 const h = tile("hiddenId");
 check("hidden override: badge", (await h.locator(".adm-badge").allTextContents()).includes("hidden"));
 check("hidden override: dimmed", Number(await h.locator(".adm-pic").evaluate((e) => getComputedStyle(e).opacity)) < 0.5);
@@ -76,7 +76,7 @@ check("upload thumb fell back to /api/admin/media/", (await dummyUp.locator(".ad
 check("video runs before photos", (await page.$$eval(".adm-run", (s) => s.map((x) => x.dataset.run))).join() === "videos,photos");
 await page.screenshot({ path: path.join(OUT, "grid-1440.png") });
 
-await page.click('.adm-tab[data-cat="design"]');
+await page.waitForTimeout(50); // no category tabs: every section is on the page
 const r = tile("revertId");
 check("revert staged: badge, not struck", (await r.locator(".adm-badge").allTextContents()).includes("revert staged")
   && (await r.getAttribute("data-removed")) === "0"
@@ -89,7 +89,7 @@ await page.fill("#search", "");
 
 // phone width: no horizontal scroll
 await page.setViewportSize({ width: 390, height: 844 });
-await page.click('.adm-tab[data-cat="photo"]');
+await page.waitForTimeout(50); // no category tabs: every section is on the page
 const sw = await page.evaluate(() => ({ s: document.documentElement.scrollWidth, w: document.documentElement.clientWidth }));
 check("390: no horizontal scroll", sw.s <= sw.w, JSON.stringify(sw));
 await page.screenshot({ path: path.join(OUT, "grid-390.png") });

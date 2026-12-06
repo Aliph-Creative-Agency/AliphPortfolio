@@ -4,57 +4,78 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Gallery · Aliph admin</title>
+<title>Media · Aliph admin</title>
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/admin/admin.css">
 <link rel="stylesheet" href="/admin/gallery/gallery.css">
+<link rel="stylesheet" href="/admin/gallery/tech.css">
 </head>
 <body class="adm">
-<nav class="adm-topbar" aria-label="Admin">
-  <a href="/admin/">Dashboard</a>
-  <a href="/admin/edit/">Home</a>
-  <a href="/admin/edit/about">About</a>
-  <a href="/admin/edit/library">Library</a>
-  <span class="adm-spacer"></span>
-  <span id="pub-state" class="adm-pubstate" role="status" aria-live="polite">Draft changes: &ndash;</span>
-  <button id="pub-btn" class="adm-btn adm-pub" type="button" disabled>Publish</button>
-</nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
+</svg>
+<header class="adm-top"><div class="adm-wrap">
+  <a class="adm-brandl" href="/admin/"><b>Aliph</b><span>admin</span></a>
+  <span class="adm-who" id="who" aria-live="polite">&nbsp;</span>
+</div></header>
 <dialog id="pub-dlg" class="adm-confirm" aria-labelledby="pub-text">
   <p id="pub-text"></p>
   <p id="pub-msg" class="adm-dmsg" role="status"></p>
   <div class="adm-dact"><button id="pub-yes" class="adm-btn" type="button">Publish</button><button id="pub-no" class="adm-btn adm-btn-2" type="button">Cancel</button></div>
 </dialog>
-<header class="adm-head">
-  <h1>Gallery</h1>
-  <p class="adm-sub" id="summary" aria-live="polite">Loading…</p>
-  <input id="search" class="adm-search" type="search" placeholder="Search by file name" aria-label="Search by file name" autocomplete="off">
+<main class="adm-main"><div class="adm-wrap">
+<a class="adm-back" href="/admin/"><svg class="adm-i"><use href="#i-back"/></svg>Dashboard</a>
+<header class="adm-ph">
+  <div><h1>Media</h1><p class="adm-lede" id="summary" aria-live="polite">Loading…</p></div>
+  <label class="adm-search"><svg class="adm-i"><use href="#i-search"/></svg><input id="search" type="search" placeholder="Search by file name" aria-label="Search by file name" autocomplete="off"></label>
 </header>
-<section class="adm-add" aria-labelledby="add-h">
-  <h2 id="add-h">Add files</h2>
-  <div id="add-zone" class="adm-zone" role="button" tabindex="0" aria-describedby="add-limits">Drop photos or videos here, or press to choose</div>
-  <p id="add-limits" class="adm-sub adm-limits">Pictures: JPEG, PNG, WebP or AVIF. Films: MP4 or WebM, up to 300 MB.</p>
+<nav class="adm-chips" id="chips" aria-label="Sections"></nav>
+<div class="adm-stack">
+<section id="m-add" class="adm-panel adm-add" aria-labelledby="add-h">
+  <div class="adm-phead"><h2 id="add-h">Add files</h2></div>
+  <div id="add-zone" class="adm-zone" role="button" tabindex="0" aria-describedby="add-limits"><svg class="adm-i"><use href="#i-up"/></svg><span>Drop photos or videos here, or press to choose</span></div>
+  <p id="add-limits" class="adm-hint adm-limits">Pictures: JPEG, PNG, WebP or AVIF. Films: MP4 or WebM, up to 300 MB.</p>
   <input id="add-file" type="file" multiple accept="image/*,video/mp4,video/webm" hidden>
   <div id="add-batch" class="adm-batch"></div>
   <ul id="add-rows" class="adm-rows"></ul>
   <button id="add-go" class="adm-btn" type="button" disabled>Upload</button>
 </section>
-<section id="logos" class="adm-logos" aria-labelledby="logos-h">
-  <div class="adm-chead"><h2 id="logos-h">Client logos <span id="logos-count"></span></h2><button id="logos-add" class="adm-btn" type="button">Add logos</button></div>
-  <div id="logos-zone" class="adm-zone" role="button" tabindex="0" aria-describedby="logos-limits">Drop logos here, or press to choose</div>
-  <p class="adm-sub adm-limits" id="logos-tips">Best results: a transparent PNG of the logo itself, cropped close (no big empty border, no background box unless the box is part of the brand), at least 400 px wide. The site trims empty borders automatically.</p>
-  <p id="logos-limits" class="adm-sub adm-limits">PNG (transparent works best), WebP, JPEG or AVIF, up to 5 MB &mdash; not SVG. They run along the top of the Library in this order.</p>
+<section id="logos" class="adm-panel adm-logos" aria-labelledby="logos-h">
+  <div class="adm-phead"><h2 id="logos-h">Client logos <span id="logos-count"></span></h2><span class="adm-sp"></span><button id="logos-add" class="adm-btn adm-btn-2" type="button"><svg class="adm-i"><use href="#i-plus"/></svg>Add logos</button>
+    <p class="adm-desc" id="logos-tips">Run along the top of the Library in this order. Best as a transparent PNG of the logo itself, cropped close (no big empty border, no background box unless the box is part of the brand), at least 400 px wide. The site trims empty borders automatically.</p></div>
+  <div id="logos-zone" class="adm-zone" role="button" tabindex="0" aria-describedby="logos-limits"><svg class="adm-i"><use href="#i-up"/></svg><span>Drop logos here, or press to choose</span></div>
+  <p id="logos-limits" class="adm-hint adm-limits">PNG (transparent works best), WebP, JPEG or AVIF, up to 5 MB &mdash; not SVG. They run along the top of the Library in this order.</p>
   <input id="logos-file" type="file" multiple accept="image/png,image/webp,image/jpeg,image/avif,.png,.webp,.jpg,.jpeg,.avif" hidden>
   <p id="logos-note" class="adm-dmsg" role="status"></p>
   <ul id="logos-list" class="adm-logolist"></ul>
   <p id="logos-empty" class="adm-cempty" hidden>No logos yet</p>
 </section>
-<nav class="adm-tabs" id="tabs" role="tablist" aria-label="Category"></nav>
-<main id="grid" class="adm-main" tabindex="-1"></main>
-<section id="rings" class="adm-rings" aria-label="Ring picks"></section>
-<section class="adm-clean" aria-labelledby="cleanup-h">
-  <h2 id="cleanup-h">Unused files</h2>
-  <p class="adm-sub">Replaced and deleted pieces leave their old files in storage. This lists the ones nothing on the site uses any more.</p>
-  <div class="adm-dact"><button id="cleanup-find" class="adm-btn adm-btn-2" type="button">Clean up unused files</button><p id="cleanup-note" class="adm-dmsg" role="status"></p></div>
+<div id="grid" class="adm-stack" tabindex="-1"></div>
+<section id="tech" class="adm-panel" data-mount="tech" aria-label="Tech solutions"></section>
+<section id="m-ring" class="adm-panel">
+  <details class="adm-fold"><summary><h2>Home ring</h2><span id="ring-sum">Design and photo rings</span><svg class="adm-i"><use href="#i-chev"/></svg></summary>
+    <div id="rings" class="adm-rings" aria-label="Ring picks"></div></details>
 </section>
+<section id="m-clean" class="adm-panel adm-clean">
+  <details class="adm-fold"><summary><h2 id="cleanup-h">Unused files</h2><span>Free up storage</span><svg class="adm-i"><use href="#i-chev"/></svg></summary>
+    <p class="adm-hint adm-foldtext">Replaced and deleted pieces leave their old files in storage. This lists the ones nothing on the site uses any more.</p>
+    <div class="adm-dact"><button id="cleanup-find" class="adm-btn adm-btn-2" type="button">Clean up unused files</button><p id="cleanup-note" class="adm-dmsg" role="status"></p></div></details>
+</section>
+</div>
+<div class="adm-pubbar">
+  <section class="adm-pubbox" aria-label="Publish">
+    <div class="adm-pubrow">
+      <p class="adm-pubn"><span id="pub-state" class="adm-pubstate" role="status" aria-live="polite">Draft changes: &ndash;</span></p>
+      <span class="adm-pubnote">Nothing is live until you publish.</span>
+      <button id="pub-btn" class="adm-btn adm-btn-pub" type="button" disabled>Publish</button>
+    </div>
+  </section>
+</div>
+</div></main>
 <dialog id="drawer" class="adm-drawer" aria-labelledby="drawer-title">
   <header class="adm-dhead">
     <div><h2 id="drawer-title"></h2><p id="drawer-status" class="adm-sub"></p></div>
@@ -93,5 +114,6 @@
 <script type="module" src="/admin/gallery/order.js"></script>
 <script type="module" src="/admin/gallery/cleanup.js"></script>
 <script type="module" src="/admin/gallery/logos.js"></script>
+<script src="/admin/gallery/tech.js" defer></script>
 </body>
 </html>

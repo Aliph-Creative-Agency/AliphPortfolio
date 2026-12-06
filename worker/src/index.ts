@@ -31,6 +31,8 @@ export interface Env extends AccessEnv, CacheEnv {
   MEDIA_BUCKET: R2Bucket;
   /** Deployed Worker version (wrangler.toml [version_metadata]); absent in local dev and tests. */
   CF_VERSION_METADATA?: { id: string; tag?: string; timestamp?: string };
+  /** The client-reviews sheet link. A Worker secret, never in the repo (it is public); absent = the dashboard hides the tile. */
+  REVIEWS_SHEET_URL?: string;
 }
 
 /** Who is signed in, for the admin handlers. */
@@ -133,7 +135,7 @@ async function admin(request: Request, env: Env, url: URL, ctx: AdminCtx): Promi
   if (url.pathname.startsWith("/api/")) {
     // Who the Worker thinks you are: the admin UI shows it, and it is the
     // cheapest end-to-end check that Access + the JWT check are wired.
-    if (url.pathname === "/api/admin/whoami" && request.method === "GET") return json({ email: ctx.adminEmail });
+    if (url.pathname === "/api/admin/whoami" && request.method === "GET") return json({ email: ctx.adminEmail, ...(env.REVIEWS_SHEET_URL ? { reviewsUrl: env.REVIEWS_SHEET_URL } : {}) });
     // The draft snapshot the editor and gallery screens start from.
     if (url.pathname === "/api/admin/content" && request.method === "GET") return draftContent(env);
     const l = await logosRoute(request, env, url, ctx); // client logos (worker/src/logos)
