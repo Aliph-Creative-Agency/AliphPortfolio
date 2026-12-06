@@ -15,6 +15,7 @@ import { contentRoute, draftContent } from "./api/content";
 import { etagMatches, pageEtag, pageOf, renderText, type Page } from "./render/text";
 import { onSlots } from "./render/slots";
 import { onRegions } from "./render/regions";
+import { onLogos } from "./render/logos";
 import { getPublished, matchPage, pageKey, putPage, type CacheEnv, type Published } from "./cache";
 import { isEmpty } from "./store";
 import { editorRoute } from "./editor/routes";
@@ -114,6 +115,7 @@ async function servePage(request: Request, env: Env, ctx: ExecutionContext, url:
   const out = renderText(new Response(res.body, { status: 200, headers }), snap, page, (rw) => {
     onSlots(rw, snap, page);
     onRegions(rw, snap, page);
+    onLogos(rw, snap, page);
   });
   if (!key) return out;
   // Stored after the response has gone out, from a tee of the same stream.
