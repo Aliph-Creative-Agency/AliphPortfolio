@@ -25,6 +25,20 @@ const TABLES: Record<string, Col[]> = {
     ["updated_at", "TEXT", 1, 0],
     ["updated_by", "TEXT", 1, 0],
   ],
+  logos: [
+    ["id", "TEXT", 1, 1],
+    ["key", "TEXT", 1, 0],
+    ["w", "INTEGER", 1, 0],
+    ["h", "INTEGER", 1, 0],
+    ["position", "INTEGER", 1, 0],
+    ["state", "TEXT", 1, 0],
+    ["published_json", "TEXT", 0, 0],
+    ["rev", "INTEGER", 1, 0],
+    ["created_at", "TEXT", 1, 0],
+    ["created_by", "TEXT", 1, 0],
+    ["updated_at", "TEXT", 1, 0],
+    ["updated_by", "TEXT", 1, 0],
+  ],
   clients: [
     ["id", "TEXT", 1, 1],
     ["name_ar", "TEXT", 1, 0],
@@ -94,6 +108,7 @@ const INDEXES: Record<string, [table: string, cols: string[]]> = {
   gallery_items_cat_sort: ["gallery_items", ["cat", "sub", "sort"]],
   gallery_items_client: ["gallery_items", ["client_id"]],
   audit_at: ["audit", ["at"]],
+  logos_position: ["logos", ["position", "id"]],
 };
 
 const db = () => env.DB;
@@ -182,6 +197,16 @@ describe("constraints", () => {
     await expect(
       db().prepare("UPDATE ring_picks SET state = 'reset' WHERE service = 'photo'").run(),
     ).rejects.toThrow(/CHECK/i);
+  });
+
+  it("logos: w and h are positive, state active/deleted (0004)", async () => {
+    const ins = (w: number, h: number, st = "active") =>
+      db().prepare("INSERT INTO logos (id, key, w, h, state, created_by, updated_by) VALUES ('lg', 'admin/logos/a.png', ?, ?, ?, 'a@x', 'a@x')").bind(w, h, st).run();
+    await expect(ins(0, 5)).rejects.toThrow(/CHECK/i);
+    await expect(ins(5, -1)).rejects.toThrow(/CHECK/i);
+    await expect(ins(5, 5, "published")).rejects.toThrow(/CHECK/i);
+    await ins(5, 5);
+    await db().prepare("DELETE FROM logos WHERE id = 'lg'").run();
   });
 
   it("clients: year is NULL or 4 digits (0003)", async () => {

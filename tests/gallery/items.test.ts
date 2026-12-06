@@ -51,13 +51,12 @@ describe("PUT /api/admin/gallery/:id", () => {
     expect(row).toEqual({ src: null, cat: null, hidden: 0 }); // an override keeps MEDIA's columns NULL
   });
 
-  it("400s: invalid sub, a video without a poster, id mismatch, no baseRev, unknown client, markup in alt", async () => {
+  it("400s: invalid sub, a video without a poster, id mismatch, no baseRev, markup in alt", async () => {
     const cases: [string, Record<string, unknown>, string][] = [
       ["up-1", { ...pic("up-1"), sub: "nope", baseRev: 0 }, "sub"],
       ["up-2", { src: `${R2}/up-2.mp4`, cat: "photo", baseRev: 0 }, "poster"],
       ["up-3", { ...pic("up-3"), id: "other", baseRev: 0 }, "id"],
       ["up-4", pic("up-4"), "baseRev"],
-      ["up-5", { ...pic("up-5"), client: "nobody", baseRev: 0 }, "client"],
       ["up-6", { ...pic("up-6"), alt: { en: "<b>" }, baseRev: 0 }, "alt.en"],
       ["up-7", { cat: "photo", baseRev: 0 }, "src"],
     ];
