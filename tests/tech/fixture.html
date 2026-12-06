@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tech panel fixture · Aliph admin</title>
+<!-- tests/tech/tech-ui.mjs serves this at /admin/gallery/tech-fixture.html (a Playwright route; never deployed)
+     until the dashboard's Media page carries the mount. The base below mirrors the dashboard's admin.css
+     (direction B): /style.css for the fonts and colours, then the plain-size root and the B tokens. -->
+<link rel="stylesheet" href="/style.css">
+<style>
+  :root {
+    --ink-2: #1B2731; --paper: #ECEAE2;
+    --line: rgba(15,24,32,.16);
+    --s1: .25rem; --s2: .5rem; --s3: .75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem; --s7: 3rem;
+    --r: 4px; --tap: 2.75rem; --pad: 1rem;
+    --shadow: 0 1px 2px rgba(15,24,32,.06), 0 4px 14px rgba(15,24,32,.06);
+  }
+  html { font-size: 100%; background: var(--cream); color: var(--ink); -webkit-text-size-adjust: 100%; }
+  @media (min-width: 720px) { :root { --pad: 1.5rem; } }
+  @media (min-width: 1024px) { html { font-size: 112.5%; } :root { --pad: 2.5rem; } }
+  body.adm { margin: 0; min-height: 100vh; overflow: auto; overflow-x: hidden; background: var(--cream); color: var(--ink);
+    font: 400 1rem/1.45 var(--font-body); padding: var(--s6) var(--pad) 6rem; }
+  body.adm::before, body.adm::after { content: none; }
+  .wrap { max-inline-size: 76rem; margin-inline: auto; }
+  .adm-panel { background: var(--paper); border-radius: var(--r); box-shadow: var(--shadow); padding: var(--s5); }
+  @media (max-width: 539px) { .adm-panel { padding: var(--s4); } }
+</style>
+<link rel="stylesheet" href="/admin/gallery/tech.css">
+</head>
+<body class="adm">
+<main class="wrap">
+<section id="tech" class="adm-panel" data-mount="tech" aria-label="Tech solutions"></section>
+</main>
+<script src="/admin/gallery/tech.js" defer></script>
+</body>
+</html>
