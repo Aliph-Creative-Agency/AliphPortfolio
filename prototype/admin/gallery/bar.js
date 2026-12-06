@@ -43,5 +43,6 @@ function ask(note) {
 btn.addEventListener("click", () => ask());
 no.addEventListener("click", () => dlg.close());
 dlg.addEventListener("close", paint);
+document.addEventListener("logos:changed", refresh);
 refresh();
 setInterval(() => { if (!document.hidden && !dlg.open) refresh(); }, 4000);

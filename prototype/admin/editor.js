@@ -236,7 +236,7 @@
      saving. It lists the changes per page in a dialog; Publish there POSTs the
      token that list came with, so a draft that moved meanwhile is a 409 and the
      list is shown again instead of publishing something unseen. Discard puts
-     every draft (text, pictures, gallery, rings, clients) back to the live state
+     every draft (text, pictures, gallery, rings, client logos) back to the live state
      and reloads. */
   var lastChanges = null, changesTimer = 0, modal = null, toastTimer = 0, modalOpener = null;
   var PAGE_NAMES = { home: "Home", about: "About", library: "Library" };
@@ -261,20 +261,14 @@
     toastTimer = setTimeout(function () { t.hidden = true; }, 5000);
   }
   /* A change row reads "Page · Section · what": the registry's page and section for text (the first 40 characters of the
-     text when this page can read it), "About · Media · photo 3" for a picture, then Library · Gallery, Rings, Clients.
-     The raw key is never shown. Client names come from the draft (loadNames). */
+     text when this page can read it), "About · Media · photo 3" for a picture, then Library · Gallery, Rings, Client logos.
+     The raw key is never shown. */
   var SECTION_TITLES = {
     "nav-big": "Navigation", hero: "Hero", services: "Services", script: "Script", testiRotor: "Testimonials", contact: "Contact",
     "contact-socials": "Contact", masthead: "Masthead", main: "Main", "sheet-head": "Header", page: "Page", "about-clips": "Clippings",
     "ab-read": "About text", head: "Page title", "svc-static-item": "Services", "why-block": "Why Aliph",
   };
   function titleCase(w) { return String(w).replace(/[-_]+/g, " ").replace(/^./, function (m) { return m.toUpperCase(); }); }
-  var names = {};
-  function loadNames() {
-    return api.content().then(function (d) {
-      ((d && d.clients) || []).forEach(function (c) { names[c.id] = (c.name && (c.name.en || c.name.ar)) || c.id; });
-    }, function () {});
-  }
   function clip(v, n) { v = String(v).replace(/\s+/g, " ").trim(); return v.length > n ? v.slice(0, n - 1) + "…" : v; }
   function slotWhat(id) {
     var m = /\.(media|film)\.(\d+)$/.exec(id);
@@ -292,8 +286,8 @@
       parts = ["Library", "Gallery", c.id];
     } else if (c.section === "rings") {
       parts = ["Rings", c.id];
-    } else if (c.section === "clients") {
-      parts = ["Clients", names[c.id] || c.id];
+    } else if (c.section === "logos") {
+      parts = ["Library", "Client logo"];
     } else {
       var e = entryOf(c.id);
       parts = [PAGE_NAMES[c.page || (e && e.page)] || "Site", (e && (SECTION_TITLES[e.section] || titleCase(e.section))) || "Text"];
@@ -307,9 +301,10 @@
   function describe(c) { return rowLabel(c, true); }
   /* the changes per page, then one "Gallery: N changes" line */
   function changeList(changes) {
-    var groups = {}, order = [], gallery = 0, nodes = [];
+    var groups = {}, order = [], gallery = 0, logos = 0, nodes = [];
     changes.forEach(function (c) {
-      if (c.section === "gallery" || c.section === "clients") { gallery++; return; }
+      if (c.section === "logos") { logos++; return; }
+      if (c.section === "gallery") { gallery++; return; }
       var p = c.page || "other";
       if (!groups[p]) { groups[p] = []; order.push(p); }
       groups[p].push(c);
@@ -320,6 +315,7 @@
       nodes.push(h("ul", { class: "ed-dialog-list" }, groups[p].map(function (c) { return h("li", { dir: "auto", text: describe(c) }); })));
     });
     if (gallery) nodes.push(h("p", { class: "ed-dialog-page", text: "Gallery: " + n(gallery) }));
+    if (logos) nodes.push(h("p", { class: "ed-dialog-page", text: "Client logos: " + n(logos) }));
     return nodes;
   }
   function closeModal() {
@@ -357,7 +353,7 @@
   /* settle the open popover and every pending save, then read the list */
   function settled() {
     if (cur) closePop(false);
-    return flushAll().then(function () { return Promise.all([api.changes(), loadNames()]); }).then(function (both) {
+    return flushAll().then(function () { return Promise.all([api.changes()]); }).then(function (both) {
       var c = both[0];
       lastChanges = c;
       syncPublishBtns();
@@ -758,7 +754,7 @@
   function loadHistory() {
     histList.textContent = "";
     histList.appendChild(h("p", { class: "ed-hint", text: "Loading…" }));
-    loadNames().then(function () { return api.revisions(50); }).then(function (list) {
+    api.revisions(50).then(function (list) {
       histList.textContent = "";
       if (!list.length) histList.appendChild(h("p", { class: "ed-hint", text: "Nothing has been published yet." }));
       list.forEach(function (r, i) { histList.appendChild(revRow(r, i === 0)); });
