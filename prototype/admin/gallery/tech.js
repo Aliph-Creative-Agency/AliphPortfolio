@@ -8,7 +8,8 @@
      Save    PUT    /api/admin/tech/:id              {rev, ...fields} -> 200 {profile}; 409 {current} stale; 400 {error, field}
      Delete  DELETE /api/admin/tech/:id?rev=n        -> 200 (staged until publish)
      Order   PUT    /api/admin/tech/order            {items: [{id, rev}]} every profile -> 200 {tech}; 409 stale
-     Upload  POST   /api/admin/tech/upload           raw file, header x-file-name -> 201 {key, preview}; 415 type; 413 > 25 MB
+     Upload  POST   /api/admin/tech/upload           raw file, header x-file-name (URI-encoded: a browser refuses a
+                                                     non-ASCII header, e.g. an Arabic file name) -> 201 {key, preview}; 415; 413 > 25 MB
    Events: dispatches "tech:changed" on document after every write (the publish bar recounts); reloads on
    "gallery:published" (the bar's Publish). */
 (function () {
@@ -372,7 +373,7 @@
     say("Uploading " + label + "…");
     let r;
     try {
-      r = await fetch("/api/admin/tech/upload", { method: "POST", headers: { "x-file-name": label }, body: file });
+      r = await fetch("/api/admin/tech/upload", { method: "POST", headers: { "x-file-name": encodeURIComponent(label) }, body: file });
     } catch {
       uploading--; say(""); emsg(label + ": " + NETWORK); return "";
     }

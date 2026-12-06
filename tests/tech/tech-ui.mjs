@@ -39,7 +39,7 @@ function png(w, h, px) {
 }
 const PICS = {};
 for (const [name, rgb] of [["cover", [187, 92, 57]], ["shot-a", [30, 70, 200]], ["shot-b", [20, 150, 60]], ["shot-c", [200, 30, 40]]]) {
-  PICS[name] = path.join(TMP, name + ".png");
+  PICS[name] = path.join(TMP, (name === "shot-a" ? "لقطة شاشة" : name) + ".png"); // an Arabic file name: the header must be ASCII
   fs.writeFileSync(PICS[name], png(400, 250, (x, y) => (x < 40 || y < 30 ? [15, 24, 32, 255] : [...rgb, 255])));
 }
 const SVG = path.join(TMP, "mark.svg");
@@ -160,7 +160,7 @@ async function run(label, launch, vp, touch) {
     await page.waitForFunction(() => document.querySelectorAll("#tech-shots .tk-shot").length === 3, null, { timeout: 30000 });
     const keys = () => page.evaluate(() => [...document.querySelectorAll("#tech-shots .tk-shot img")].map((i) => i.getAttribute("src").replace("/api/admin/media/", "")));
     const k3 = await keys();
-    check(`${label} three screenshots, numbered 1-3, uploaded to admin/tech/`, k3.every((k) => /^admin\/tech\/[a-z0-9-]+\.png$/.test(k)) && (await page.locator("#tech-shots .tk-sp2 b").allTextContents()).join() === "1,2,3", k3.join());
+    check(`${label} three screenshots (one with an Arabic file name), numbered 1-3, uploaded to admin/tech/`, k3.every((k) => /^admin\/tech\/[a-z0-9-]+\.png$/.test(k)) && (await page.locator("#tech-shots .tk-sp2 b").allTextContents()).join() === "1,2,3", k3.join());
     await tap(page, page.getByRole("button", { name: "Move screenshot 3 earlier" }), touch);
     const k3b = await keys();
     check(`${label} "Move screenshot 3 earlier": order a, c, b; focus stays on the moved one`, k3b.join() === [k3[0], k3[2], k3[1]].join() && (await page.evaluate(() => document.activeElement.getAttribute("aria-label"))) === "Move screenshot 2 earlier");
