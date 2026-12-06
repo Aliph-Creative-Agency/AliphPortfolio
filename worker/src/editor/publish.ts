@@ -41,6 +41,7 @@ const FP_SQL =
     rowsFp("gallery_items", "id", "id"),
     rowsFp("ring_picks", "service", "service"),
     rowsFp("logos", "id", "id"),
+    rowsFp("tech", "id", "id"),
   ].join(" || '|' || ");
 
 async function hash(s: string): Promise<string> {
@@ -122,12 +123,12 @@ export async function publishRoute(path: string, request: Request, env: Env, ctx
     return json({ rev: r.rev, publishedAt: r.publishedAt, changed: diff(r.snapshot, before) });
   }
 
-  // discard: everything back to the live state (text, slots, gallery, rings, logos)
+  // discard: everything back to the live state (text, slots, gallery, rings, logos, tech)
   if (!s.changes.length) return json({ discarded: [] });
   const discarded = s.changes;
   const detail = JSON.stringify(
     Object.fromEntries(
-      (["text", "slots", "gallery", "rings", "logos"] as const).map((k) => [
+      (["text", "slots", "gallery", "rings", "logos", "tech"] as const).map((k) => [
         k,
         discarded.filter((c) => c.section === k).map((c) => c.id),
       ]),
