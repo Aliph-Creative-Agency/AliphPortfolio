@@ -25,7 +25,8 @@ const gallery = async (page) => {
   // wrong tile (grown local DB = a long grid). A person's drag auto-scrolls instantly under the pointer, so scroll instantly here.
   await page.addStyleTag({ content: "html { scroll-behavior: auto !important; }" });
   // U-08: on the phone the ring panels load folded; this journey is about the picks, not the fold
-  await page.evaluate(() => document.querySelectorAll("details.adm-ring-box:not([open])").forEach((d) => { d.open = true; }));
+  // design B: the Home ring panel itself is a folded section (details.adm-fold) on every screen; open both levels
+  await page.evaluate(() => document.querySelectorAll("details.adm-fold:not([open]), details.adm-ring-box:not([open])").forEach((d) => { d.open = true; }));
 };
 const publish = (page) => page.evaluate(async () => {
   const c = await (await fetch("/api/admin/changes")).json();
