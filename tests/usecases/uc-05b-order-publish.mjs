@@ -33,7 +33,7 @@ async function run(cfg) {
   });
   const api = () => page.evaluate(async () => (await (await fetch("/api/admin/gallery")).json()));
   const open = async () => { await page.goto(ORIGIN + "/admin/gallery/", { waitUntil: "load" }); await page.waitForFunction(() => /items,/.test(document.getElementById("summary").textContent), null, { timeout: 15000 }); await page.waitForTimeout(800); };
-  const photoTab = async () => { await tapOrClick(page, '#tabs button[data-cat="photo"]', cfg); await page.waitForTimeout(600); };
+  const photoTab = async () => { await Promise.resolve(); await page.waitForTimeout(600); };
   const key = (id) => id.replace(/^[a-z0-9]+-/, "");
   const newIds = {};
   const tile = (k) => `.adm-tile[data-id="${newIds[k]}"]`;

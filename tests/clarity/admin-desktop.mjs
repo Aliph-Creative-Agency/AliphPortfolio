@@ -43,7 +43,7 @@ const editorReady = async (page, p) => {
 async function sizes() {
   const desk = await context(false), page = await desk.newPage();
   await page.goto(ORIGIN + "/admin/", { waitUntil: "load" });
-  const d = { lede: await px(page, ".adm-lede"), card: await px(page, ".adm-links a span"), who: await px(page, ".adm-who") };
+  const d = { lede: await px(page, ".adm-lede"), card: await px(page, ".adm-tile-o small"), who: await px(page, ".adm-who") };
   check(`${L} PC dashboard: body text at least 19 px, the smallest at least 17 px`, d.lede >= 19 && d.card >= 17 && d.who >= 17, JSON.stringify(d));
   await page.goto(ORIGIN + "/admin/gallery/", { waitUntil: "load" });
   await page.waitForSelector("#grid .adm-tile", { timeout: 30000 });
@@ -74,12 +74,12 @@ async function order() {
     await page.waitForSelector(".adm-ring-box");
     // in the order they are on the screen, top to bottom
     const seen = await page.evaluate(() => [
-      ["add", ".adm-add"], ["logos", "#logos"], ["pictures", "#tabs"], ["grid", "#grid"], ["rings", "#rings"], ["unused", ".adm-clean"],
+      ["add", ".adm-add"], ["logos", "#logos"], ["pictures", "#chips"], ["grid", "#grid"], ["rings", "#rings"], ["unused", ".adm-clean"],
     ].map(([n, s]) => [n, document.querySelector(s).getBoundingClientRect().top + scrollY]).sort((a, b) => a[1] - b[1]).map((x) => x[0]));
     const want = ["add", "logos", "pictures", "grid", "rings", "unused"];
     check(`${L} ${phone ? "phone" : "PC"} gallery order: Add files, Client logos, pictures, Ring picks, Unused files`, JSON.stringify(seen) === JSON.stringify(want), seen.join(" > "));
     // the screen order is the document order too (keyboard and screen readers follow it)
-    const dom = await page.evaluate(() => [".adm-add", "#logos", "#tabs", "#grid", "#rings", ".adm-clean"].map((s) => document.querySelector(s))
+    const dom = await page.evaluate(() => [".adm-add", "#logos", "#chips", "#grid", "#rings", ".adm-clean"].map((s) => document.querySelector(s))
       .every((e, i, a) => i === 0 || (a[i - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)));
     check(`${L} ${phone ? "phone" : "PC"} gallery: the document order matches`, dom);
     await ctx.close();

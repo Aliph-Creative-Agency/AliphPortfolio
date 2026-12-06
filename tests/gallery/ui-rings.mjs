@@ -34,7 +34,8 @@ const C = DEFAULT_PHOTO_RING.find((f) => m.items.find((i) => i.id === f && !i.vi
 const B = up.id;
 
 await page.goto(ORIGIN + "/admin/gallery/");
-await page.waitForSelector(".adm-ring-box");
+await page.waitForSelector(".adm-ring-box", { state: "attached" });
+await page.evaluate(() => document.querySelectorAll("details.adm-fold").forEach((d) => { d.open = true; })); // Home ring is a folded panel
 const box = page.locator('.adm-ring-box[data-service="photo"]');
 const ids = () => box.locator(".adm-pick").evaluateAll((e) => e.map((x) => x.dataset.id));
 check("panel shows the default photo ring in order", JSON.stringify(await ids()) === JSON.stringify(DEFAULT_PHOTO_RING), String((await ids()).length));

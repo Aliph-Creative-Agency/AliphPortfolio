@@ -27,18 +27,18 @@ async function run(cfg) {
     await S(1, "dashboard", "h1, lede, count 0, five links, signed-in line, no 4xx", async (c) => {
       const r = await page.goto(ORIGIN + "/admin/", { waitUntil: "load" });
       c.ok(r.status() === 200, `status ${r.status()}`);
-      await page.waitForFunction(() => document.getElementById("changes-n").textContent.trim() !== "–", null, { timeout: 3000 }).catch(() => {});
+      await page.waitForFunction(() => document.getElementById("pub-n").textContent.trim() !== "–", null, { timeout: 3000 }).catch(() => {});
       const d = await page.evaluate(() => ({
         h1: document.querySelector("h1")?.textContent.trim(),
         lede: document.querySelector(".adm-lede")?.textContent.trim(),
-        n: document.getElementById("changes-n").textContent.trim(),
+        n: document.getElementById("pub-n").textContent.trim(),
         who: document.getElementById("who").textContent.trim(),
-        links: [...document.querySelectorAll(".adm-links a b")].map((b) => b.textContent.trim()),
+        links: [...document.querySelectorAll(".adm-tile-o b")].filter((b) => b.offsetParent).map((b) => b.textContent.trim()),
       }));
       c.note(JSON.stringify(d));
       c.ok(d.h1 === "Edit the site", "h1");
       c.ok(d.n === "0", `draft count "${d.n}" (expected 0 within 3 s)`);
-      c.ok(d.links.join() === "Home,About,Library,Gallery,History", `links ${d.links.join()}`);
+      c.ok(/^Edit website,Media,Tech solutions,(Client reviews,)?History$/.test(d.links.join()), `links ${d.links.join()}`);
       c.ok(/^Signed in as \S+@\S+/.test(d.who), `signed-in line is "${d.who}"`);
       const fav = { link: await page.locator("link[rel~=icon]").count(), status: (await page.request.get(ORIGIN + "/favicon.ico")).status() };
       c.known("U-06", fav.link > 0 || fav.status === 200, `no icon link and /favicon.ico is ${fav.status} (console 404 on every admin page)`);
@@ -74,7 +74,7 @@ async function run(cfg) {
 
     await S(4, "editor-home", "editor bar with every control; bar does not cover nav or hero title", async (c) => {
       await page.goto(ORIGIN + "/admin/", { waitUntil: "load" });
-      await tapOrClick(page, '.adm-links a[href="/admin/edit/"]', cfg);
+      await tapOrClick(page, '.adm-tiles a[href="/admin/edit/"]', cfg);
       await page.waitForSelector(".ed-bar", { timeout: 15000 });
       await page.waitForTimeout(2500); // curtain + editor boot
       const d = await page.evaluate(() => {
@@ -158,7 +158,7 @@ async function run(cfg) {
     await S(8, "gallery", "Gallery page: h1, summary with counts, add zone, client logos, rings, cleanup, tabs, grid", async (c) => {
       await tapOrClick(page, '.ed-bar a[href="/admin/"]', cfg);
       await page.waitForURL(/\/admin\/$/);
-      await tapOrClick(page, '.adm-links a[href="/admin/gallery/"]', cfg);
+      await tapOrClick(page, '.adm-tiles a[href="/admin/gallery/"]', cfg);
       await page.waitForURL(/\/admin\/gallery\//);
       await page.waitForFunction(() => !/Loading/.test(document.getElementById("summary").textContent), null, { timeout: 15000 }).catch(() => {});
       await page.waitForTimeout(1500);
@@ -203,8 +203,8 @@ async function run(cfg) {
 
     await S(11, "reload-dashboard", "reload /admin/: draft count still 0", async (c) => {
       await page.goto(ORIGIN + "/admin/", { waitUntil: "load" });
-      await page.waitForFunction(() => document.getElementById("changes-n").textContent.trim() !== "–", null, { timeout: 3000 }).catch(() => {});
-      c.ok((await page.locator("#changes-n").textContent()).trim() === "0", "draft count");
+      await page.waitForFunction(() => document.getElementById("pub-n").textContent.trim() !== "–", null, { timeout: 3000 }).catch(() => {});
+      c.ok((await page.locator("#pub-n").textContent()).trim() === "0", "draft count");
     });
   } finally { await browser.close(); }
 

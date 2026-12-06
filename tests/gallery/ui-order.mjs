@@ -102,7 +102,7 @@ check("409: toast, reorder mode left, grid shows the saved order", (await sec("a
 
 // --- 390: buttons only, Photos ----------------------------------------------
 await page.setViewportSize({ width: 390, height: 800 });
-await page.locator('.adm-tab[data-cat="photo"]').click();
+await page.waitForTimeout(50);
 await page.waitForSelector('.adm-run[data-run="photos"] .adm-tile');
 const ph = await ids("photos");
 await sec("photos").locator("[data-act=reorder]").click();

@@ -183,8 +183,8 @@ async function run(cfg) {
       await step(adm.page, { uc: UC, cfg: cfg.name, n: 11, slug: "reload-dashboard", expect: "Draft changes 0" }, async () => {
         const c = checker(`${cfg.name} 11`);
         await adm.page.goto(ORIGIN + "/admin/", { waitUntil: "load" });
-        await adm.page.waitForFunction(() => document.getElementById("changes-n").textContent.trim() !== "–", null, { timeout: 3000 }).catch(() => {});
-        c.ok((await adm.page.locator("#changes-n").textContent()).trim() === "0", "draft count not 0 after publish");
+        await adm.page.waitForFunction(() => document.getElementById("pub-n").textContent.trim() !== "–", null, { timeout: 3000 }).catch(() => {});
+        c.ok((await adm.page.locator("#pub-n").textContent()).trim() === "0", "draft count not 0 after publish");
         return c.pass;
       });
     } finally { await adm.browser.close(); }
