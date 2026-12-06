@@ -1,7 +1,7 @@
 // Admin gallery: the Client logos panel. A logo is a picture and nothing else; the row order is the
 // order of the strip on /library. Draft until the gallery bar's Publish.
 //   List    GET    /api/admin/logos                -> {logos: [{id, key, preview, w, h, position, rev, published, changed}]}
-//   Upload  POST   /api/admin/logos/upload         raw file, header x-file-name -> 201 {key}; 415 type; 413 > 5 MB
+//   Upload  POST   /api/admin/logos/upload         raw file, header x-file-name (URI-encoded: a browser refuses a non-ASCII header) -> 201 {key}; 415 type; 413 > 5 MB
 //   Add     POST   /api/admin/logos                {key, w, h} -> 201 {logo}   (w, h = the picture's own pixels)
 //   Remove  DELETE /api/admin/logos/:id?rev=n      -> 200
 //   Order   PUT    /api/admin/logos/order          {items: [{id, rev}]} every logo, new order -> 200 {logos}; 409 stale
@@ -108,7 +108,7 @@ async function addOne(file) {
   if (t.trimmed) { size.w = t.w; size.h = t.h; }
   let up;
   try {
-    up = await fetch("/api/admin/logos/upload", { method: "POST", headers: { "x-file-name": t.trimmed ? t.name : label }, body });
+    up = await fetch("/api/admin/logos/upload", { method: "POST", headers: { "x-file-name": encodeURIComponent(t.trimmed ? t.name : label) }, body });
   } catch {
     return `${label}: ${NETWORK}`;
   }

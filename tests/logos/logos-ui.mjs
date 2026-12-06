@@ -31,7 +31,8 @@ function png(w, h, px) { // px(x, y) -> [r, g, b, a]
 // three wordmark-shaped logos of different ratios: opaque red 10:1, TRANSPARENT green-on-nothing 8:1, opaque blue 6:1
 const LOGOS = [
   { name: "alpha.png", w: 1000, h: 100, rgb: [200, 30, 40], px: () => [200, 30, 40, 255] },
-  { name: "beta.png", w: 800, h: 100, rgb: [20, 150, 60], px: (x, y) => (x > 60 && x < 740 && y > 20 && y < 80 ? [20, 150, 60, 255] : [0, 0, 0, 0]) },
+  // an Arabic file name: the panel sends it URI-encoded (a browser refuses a non-ASCII header value) and the Worker decodes it
+  { name: "شعار-بيتا.png", w: 800, h: 100, rgb: [20, 150, 60], px: (x, y) => (x > 60 && x < 740 && y > 20 && y < 80 ? [20, 150, 60, 255] : [0, 0, 0, 0]) },
   { name: "gamma.png", w: 600, h: 100, rgb: [30, 70, 200], px: () => [30, 70, 200, 255] },
 ];
 for (const l of LOGOS) { l.file = path.join(TMP, l.name); fs.writeFileSync(l.file, png(l.w, l.h, l.px)); }
@@ -174,6 +175,10 @@ async function run(label, launch, vp, touch) {
     await page.waitForFunction(() => document.querySelectorAll("#logos-list .adm-logo").length === 2, null, { timeout: 20000 });
     await stage(page, [LOGOS[2].file]);
     await page.waitForFunction(() => document.querySelectorAll("#logos-list .adm-logo").length === 3, null, { timeout: 20000 });
+    {
+      const k = (await adminLogos(R))[1]?.key || "";
+      check(`${label} Arabic file name uploads: decoded by the Worker, slug falls back to "file" (${k})`, /^admin\/logos\/[a-z0-9]+-file\.png$/.test(k));
+    }
     check(`${label} three logos added, in the order chosen`, JSON.stringify((await adminLogos(R)).map(ratioOf)) === JSON.stringify([10, 10.84, 6]), JSON.stringify((await adminLogos(R)).map(ratioOf)));
     check(`${label} each tile is a draft (marker) and the bar counts 3`, (await page.locator('.adm-logo[data-changed="1"] .adm-dot').count()) === 3);
     await page.waitForFunction(() => /Draft changes: 3/.test(document.getElementById("pub-state").textContent), null, { timeout: 8000 });
