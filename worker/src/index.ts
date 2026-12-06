@@ -28,6 +28,8 @@ export interface Env extends AccessEnv, CacheEnv {
   DB: D1Database;
   /** aliph-media, for admin uploads. Local miniflare R2 in development. */
   MEDIA_BUCKET: R2Bucket;
+  /** Deployed Worker version (wrangler.toml [version_metadata]); absent in local dev and tests. */
+  CF_VERSION_METADATA?: { id: string; tag?: string; timestamp?: string };
 }
 
 /** Who is signed in, for the admin handlers. */
@@ -93,7 +95,8 @@ async function servePage(request: Request, env: Env, ctx: ExecutionContext, url:
   const res = await env.ASSETS.fetch(plain);
   if (res.status !== 200 || !(res.headers.get("content-type") ?? "").startsWith("text/html")) return res;
 
-  const etag = pageEtag(res.headers.get("etag"), snap.rev);
+  const codeVersion = env.CF_VERSION_METADATA?.id ?? "";
+  const etag = pageEtag(res.headers.get("etag"), snap.rev, codeVersion);
   const headers = new Headers(res.headers);
   headers.set("etag", etag);
   headers.delete("last-modified");
@@ -104,7 +107,7 @@ async function servePage(request: Request, env: Env, ctx: ExecutionContext, url:
     return new Response(null, { status: 304, headers });
   }
 
-  const key = pageKey(pub.key, url.pathname, res.headers.get("etag"));
+  const key = pageKey(pub.key, url.pathname, res.headers.get("etag"), codeVersion);
   if (key) {
     const hit = await matchPage(url.origin, key);
     if (hit) {

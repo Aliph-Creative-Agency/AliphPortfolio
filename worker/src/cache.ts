@@ -14,8 +14,10 @@
 //                     isolates follow within the TTL.
 //   Cache API         the snapshot per version (a cold isolate skips the
 //                     6-statement batch) and each rewritten page per version
-//                     + asset etag (a deploy changes the etag, so a new
-//                     page build never meets an old render). Per colo; on
+//                     + asset etag + deployed Worker version
+//                     (a static-asset deploy changes the etag and any Worker
+//                     deploy changes the version id, so a new build never
+//                     meets an old render). Per colo; on
 //                     *.workers.dev the Cache API stores nothing, which only
 //                     means misses.
 //
@@ -129,10 +131,18 @@ async function matchSnapshot(origin: string, key: string): Promise<Snapshot | nu
 /* ── rendered pages ─────────────────────────────────────────────────── */
 
 /** The cache key of one rendered page, or null when the asset carries no etag
- *  (then a deploy could not be told apart, and the page is not cached). */
-export function pageKey(key: string | null, pathname: string, assetEtag: string | null): string | null {
+ *  (then a deploy could not be told apart, and the page is not cached).
+ *  `codeVersion` is the deployed Worker version id (CF_VERSION_METADATA); it is
+ *  empty where the binding is absent (local dev, tests) and then left out. */
+export function pageKey(
+  key: string | null,
+  pathname: string,
+  assetEtag: string | null,
+  codeVersion = "",
+): string | null {
   if (!key || !assetEtag) return null;
-  return `page/${key}${pathname}?a=${encodeURIComponent(assetEtag)}`;
+  const v = codeVersion ? `&v=${encodeURIComponent(codeVersion)}` : "";
+  return `page/${key}${pathname}?a=${encodeURIComponent(assetEtag)}${v}`;
 }
 
 /** A cached render, with the response headers it was served with. */

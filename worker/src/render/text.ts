@@ -73,9 +73,11 @@ function headOf(s: Snapshot, page: Page) {
 
 const stripWeak = (etag: string) => etag.replace(/^W\//, "").replace(/^"|"$/g, "");
 
-/** The rewritten page's validator: tied to both the asset and the publish. */
-export function pageEtag(assetEtag: string | null, rev: number): string {
-  return `W/"${assetEtag ? stripWeak(assetEtag) : "page"}-r${rev}"`;
+/** The rewritten page's validator: tied to the asset, the publish and, when
+ *  known, the deployed Worker version (a code change alters the markup). */
+export function pageEtag(assetEtag: string | null, rev: number, codeVersion = ""): string {
+  const v = codeVersion ? `-v${codeVersion.replace(/[^A-Za-z0-9._-]/g, "")}` : "";
+  return `W/"${assetEtag ? stripWeak(assetEtag) : "page"}-r${rev}${v}"`;
 }
 
 /** RFC 9110 weak comparison against one of our validators. */
