@@ -1,5 +1,5 @@
 // Admin gallery: library order inside one sub (G-06b). A sub here is a grid
-// section = a /library run (design: Digital Ads; photo: Videos / Photos), the
+// section = a /library run (design: Designs; photo: Films / Photos), the
 // unit POST /api/admin/gallery/order takes. "Reorder" on a section works on a
 // local copy of its order (state.order, drawn by gallery.js render()):
 //   pointer  drag a tile onto another (desktop)
@@ -21,7 +21,7 @@ const el = (tag, cls, text) => {
   return n;
 };
 
-const RUN_LABEL = { ads: "Digital Ads", videos: "Videos", photos: "Photos" };
+const RUN_LABEL = { ads: "Designs", videos: "Films", photos: "Photos" };
 const gone = (it) => it.kind === "upload" && it.deleted;
 const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
@@ -108,7 +108,7 @@ async function save() {
 /** After every grid render: a Reorder bar per section, and the controls of
  *  the section being reordered. */
 function decorate() {
-  const o = state.order && state.order.cat === state.cat ? state.order : null;
+  const o = state.order;
   $("search").disabled = !!o;
   for (const sec of document.querySelectorAll("#grid .adm-run")) {
     const mine = !!o && o.run === sec.dataset.run;

@@ -36,7 +36,8 @@ svg.adm-i { inline-size: 1.25rem; block-size: 1.25rem; flex: none; fill: none; s
 .adm-btn-2:hover { background: #fff; border-color: var(--ink-faint); }
 .adm-x { background: var(--paper); color: var(--ink); border-color: var(--line); padding-inline: var(--s3); }
 .adm-x:hover { background: #fff; border-color: var(--ink-faint); }
-.adm-btn:disabled, .adm-x:disabled { opacity: .4; cursor: default; }
+.adm-x:disabled { opacity: .4; cursor: default; }
+.adm-btn:disabled { background: var(--cream-warm); color: var(--ink-mute); border-color: var(--line); cursor: default; }
 .adm-btn-q { background: none; border-color: transparent; color: var(--ink); padding-inline: var(--s3); }
 .adm-btn-q:hover { background: var(--cream-warm); }
 .adm-btn-pub { background: var(--cream); color: var(--ink); border-color: var(--cream); font-weight: 700; }
