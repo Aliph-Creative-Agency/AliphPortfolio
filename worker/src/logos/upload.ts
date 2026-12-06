@@ -36,6 +36,10 @@ export async function logoUpload(request: Request, env: Env, ctx: AdminCtx): Pro
 
   // buffer, counting, never past the cap
   let total = head.length;
+  if (total > LOGO_MAX) {
+    await reader.cancel();
+    return tooBig("logo over 5 MB");
+  }
   const parts: Uint8Array[] = chunks.slice();
   if (!done) {
     for (;;) {
