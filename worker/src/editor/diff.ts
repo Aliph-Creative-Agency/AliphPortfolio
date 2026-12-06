@@ -7,7 +7,7 @@
 //   slots    one per slot id
 //   gallery  one per item id (an override, an upload, a staged removal)
 //   rings    one per service
-//   clients  one per client id
+//   logos    one per logo id (added, removed, moved on the strip, or its file/size changed)
 // `page` is where the admin finds it (registry `page`; slots carry it in their
 // id; the rings live on home). `rev` and `locks` never count as a change.
 // Pure: no D1, so tests and history can call it on any two snapshots.
@@ -15,7 +15,7 @@
 import registry from "../generated/registry.json";
 import type { Snapshot } from "../store";
 
-export type Section = "text" | "slots" | "gallery" | "rings" | "clients";
+export type Section = "text" | "slots" | "gallery" | "rings" | "logos";
 
 export interface Change {
   section: Section;
@@ -24,7 +24,7 @@ export interface Change {
   locales?: ("ar" | "en")[];
 }
 
-const SECTIONS: Section[] = ["text", "slots", "gallery", "rings", "clients"];
+const SECTIONS: Section[] = ["text", "slots", "gallery", "rings", "logos"];
 
 /* key / slot id → page, from the registry the editor writes against */
 const PAGE = new Map<string, string>();
@@ -87,10 +87,19 @@ export function diff(next: Snapshot, prev: Snapshot): Change[] {
     if (canonical(next.rings[id]) !== canonical(prev.rings[id])) out.push({ section: "rings", id, page: "home" });
   }
 
-  const ca = byId(next.clients);
-  const cb = byId(prev.clients);
-  for (const id of unionKeys(Object.fromEntries(ca), Object.fromEntries(cb))) {
-    if (canonical(ca.get(id)) !== canonical(cb.get(id))) out.push({ section: "clients", id });
+  // logos: by id, and a logo whose place among the logos both sides have differs counts as moved
+  const la = next.logos ?? [];
+  const lb = prev.logos ?? [];
+  const ida = new Set(la.map((l) => l.id));
+  const idb = new Set(lb.map((l) => l.id));
+  const rankA = la.filter((l) => idb.has(l.id)).map((l) => l.id);
+  const rankB = lb.filter((l) => ida.has(l.id)).map((l) => l.id);
+  const lma = byId(la);
+  const lmb = byId(lb);
+  for (const id of unionKeys(Object.fromEntries(lma), Object.fromEntries(lmb))) {
+    if (canonical(lma.get(id)) !== canonical(lmb.get(id)) || rankA.indexOf(id) !== rankB.indexOf(id)) {
+      out.push({ section: "logos", id });
+    }
   }
 
   return out.sort((x, y) => SECTIONS.indexOf(x.section) - SECTIONS.indexOf(y.section));

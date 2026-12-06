@@ -14,8 +14,8 @@
 //     resolved to its gallery row's draft columns AND published_json, in any
 //     state (a ring can still name a row deleted after the ring was saved);
 //   - slot values AND gallery rows (src/poster) of EVERY past revision: the
-//     editor's History restore copies a revision's slots, gallery rows and
-//     clients back into the draft, so a file only an old revision names is
+//     editor's History restore copies a revision's slots and gallery rows
+//     back into the draft, so a file only an old revision names is
 //     still reachable (G-10); `Used.revOnly` tells which revision;
 //   - a video's poster by name: <stem>.mp4 used → <stem>.poster.* used.
 // A deleted row whose deletion is published is in neither snapshot, so its

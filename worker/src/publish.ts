@@ -12,9 +12,9 @@
 //                    step 1. A racing publish also collides on the id.
 //        meta        publish_rev = rev + 1, publish_id = a fresh random id.
 //        text_values / slot_values   published = draft, in SQL.
-//        gallery_items / clients     published_json = the JSON computed in
+//        gallery_items / logos       published_json = the JSON computed in
 //                    step 1 for every active row (exactly JSON.stringify of
-//                    galleryItemFromRow / clientFromRow), NULL for a 'deleted'
+//                    galleryItemFromRow; logoPublishedJson), NULL for a 'deleted'
 //                    row. The rows stay; a deleted row is invisible in both
 //                    states and a later save can make it active again.
 //        ring_picks  published_json = item_ids_json when active, else NULL.
@@ -27,7 +27,7 @@
 // revision is re-drafting snapshot_json.
 
 import { rememberPublished } from "./cache";
-import { readDraftWith, type Snapshot } from "./store";
+import { logoPublishedJson, readDraftWith, type Snapshot } from "./store";
 
 export interface PublishResult {
   /** The new meta.publish_rev = revisions.id. */
@@ -59,7 +59,7 @@ const FINGERPRINT_SQL =
     rowsFp("slot_values", "slot", "slot"),
     rowsFp("gallery_items", "id", "id"),
     rowsFp("ring_picks", "service", "service"),
-    rowsFp("clients", "id", "id"),
+    rowsFp("logos", "id", "id"),
   ].join(" || '|' || ");
 
 export async function publish(db: D1Database, by: string): Promise<PublishResult> {
@@ -75,10 +75,10 @@ export async function publish(db: D1Database, by: string): Promise<PublishResult
     const snapshot: Snapshot = { ...live, rev };
 
     // id → the exact published_json of every active row (store.ts read them
-    // with galleryItemFromRow / clientFromRow); json_each hands each string
+    // with galleryItemFromRow / logoPublishedJson); json_each hands each string
     // back verbatim, and a row missing from the map gets NULL.
     const galleryJson = JSON.stringify(Object.fromEntries(snapshot.gallery.map((g) => [g.id, JSON.stringify(g)])));
-    const clientsJson = JSON.stringify(Object.fromEntries(snapshot.clients.map((c) => [c.id, JSON.stringify(c)])));
+    const logosJson = JSON.stringify(Object.fromEntries((snapshot.logos ?? []).map((l, i) => [l.id, logoPublishedJson(l, i)])));
 
     try {
       await db.batch([
@@ -108,10 +108,10 @@ export async function publish(db: D1Database, by: string): Promise<PublishResult
         ),
         db
           .prepare(
-            `UPDATE clients SET published_json = (SELECT value FROM json_each(?1) WHERE key = clients.id)
-             WHERE published_json IS NOT (SELECT value FROM json_each(?1) WHERE key = clients.id)`,
+            `UPDATE logos SET published_json = (SELECT value FROM json_each(?1) WHERE key = logos.id)
+             WHERE published_json IS NOT (SELECT value FROM json_each(?1) WHERE key = logos.id)`,
           )
-          .bind(clientsJson),
+          .bind(logosJson),
         db
           .prepare("INSERT INTO audit (at, actor, action, target, detail) VALUES (?1, ?2, 'publish', ?3, ?4)")
           .bind(publishedAt, by, `rev:${rev}`, JSON.stringify({ rev, id })),

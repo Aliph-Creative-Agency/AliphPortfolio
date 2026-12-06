@@ -5,7 +5,7 @@
 // same shape comes out for both states:
 //   published  what visitors get: text_values.published, slot_values.
 //              published_json, and the published_json copy of every gallery
-//              item / ring / client that has one.
+//              item / ring / logo that has one.
 //   draft      what the site would be if it were published now: the draft
 //              columns, minus rows staged for removal (state 'deleted'),
 //              plus `locks` — every row's optimistic-lock rev, so the editor
@@ -38,19 +38,18 @@ export interface GalleryItem {
   ratio?: number;
   date?: string;
   alt?: Pair;
-  client?: string;
   hidden?: true;
   sort?: number;
 }
 
-/** A client the gallery credits. `line`, `year` and `url` are present only
- *  when set (migration 0003; CONTENT_API.md "Gallery and clients"). */
-export interface Client {
+/** A client logo on the /library strip (migration 0004; CONTENT_API.md
+ *  "Logos"). `key` is the R2 object key (admin/logos/…), `w` × `h` the
+ *  image's pixel size. The strip's order is the array's order. */
+export interface Logo {
   id: string;
-  name: { ar: string; en: string };
-  line?: Pair;
-  year?: number;
-  url?: string;
+  key: string;
+  w: number;
+  h: number;
 }
 
 /** Optimistic-lock revs of every row that exists (draft snapshots only). */
@@ -59,7 +58,7 @@ export interface Locks {
   slots: Record<string, number>;
   gallery: Record<string, number>;
   rings: Record<string, number>;
-  clients: Record<string, number>;
+  logos: Record<string, number>;
 }
 
 export interface Snapshot {
@@ -70,11 +69,13 @@ export interface Snapshot {
   gallery: GalleryItem[];
   /** service → ring item ids, in ring order (CONTENT_API.md "Rings"). */
   rings: Record<string, string[]>;
-  clients: Client[];
+  /** the client logos strip, in order; present ONLY when there is at least
+   *  one, so a store with none serves exactly what it did before logos. */
+  logos?: Logo[];
   locks?: Locks;
 }
 
-export const emptySnapshot = (rev = 0): Snapshot => ({ rev, text: {}, slots: {}, gallery: [], rings: {}, clients: [] });
+export const emptySnapshot = (rev = 0): Snapshot => ({ rev, text: {}, slots: {}, gallery: [], rings: {} });
 
 /** True when the snapshot overrides nothing — serve the assets untouched. */
 export function isEmpty(s: Snapshot): boolean {
@@ -83,7 +84,7 @@ export function isEmpty(s: Snapshot): boolean {
     Object.keys(s.slots).length === 0 &&
     s.gallery.length === 0 &&
     Object.keys(s.rings).length === 0 &&
-    s.clients.length === 0
+    !s.logos?.length
   );
 }
 
@@ -99,7 +100,6 @@ export interface GalleryRow {
   date: string | null;
   alt_ar: string | null;
   alt_en: string | null;
-  client_id: string | null;
   hidden: number;
   sort: number | null;
 }
@@ -120,38 +120,37 @@ export function galleryItemFromRow(r: GalleryRow): GalleryItem {
   if (r.alt_ar != null) alt.ar = r.alt_ar;
   if (r.alt_en != null) alt.en = r.alt_en;
   if (alt.ar !== undefined || alt.en !== undefined) it.alt = alt;
-  if (r.client_id != null) it.client = r.client_id;
-  if (r.hidden === 1) it.hidden = true;
+    if (r.hidden === 1) it.hidden = true;
   if (r.sort != null) it.sort = r.sort;
   return it;
 }
 
-export interface ClientRow {
+export interface LogoRow {
   id: string;
-  name_ar: string;
-  name_en: string;
-  line_ar: string | null;
-  line_en: string | null;
-  year: number | null;
-  url: string | null;
+  key: string;
+  w: number;
+  h: number;
+  position: number;
 }
 
-/** The draft columns every client read selects, in ClientRow order. */
-export const CLIENT_COLS = "id, name_ar, name_en, line_ar, line_en, year, url";
+/** The draft columns every logo read selects, in LogoRow order. */
+export const LOGO_COLS = "id, key, w, h, position";
 
-/** A client row as a snapshot client; publish() writes JSON.stringify of it
- *  into published_json. Key order is fixed (id, name, line, year, url) and
- *  NULL columns are left out, so a client with none of the 0003 details
- *  serialises exactly as it did before them. */
-export function clientFromRow(r: ClientRow): Client {
-  const c: Client = { id: r.id, name: { ar: r.name_ar, en: r.name_en } };
-  const line: Pair = {};
-  if (r.line_ar != null) line.ar = r.line_ar;
-  if (r.line_en != null) line.en = r.line_en;
-  if (line.ar !== undefined || line.en !== undefined) c.line = line;
-  if (r.year != null) c.year = r.year;
-  if (r.url != null) c.url = r.url;
-  return c;
+/** A logo row as a snapshot logo (fixed key order: id, key, w, h). */
+export const logoFromRow = (r: LogoRow): Logo => ({ id: r.id, key: r.key, w: r.w, h: r.h });
+
+/** What publish() writes into logos.published_json: the logo plus its place
+ *  on the strip. The snapshot's own array order carries the position, so
+ *  readers strip it again (publishedLogos). */
+export const logoPublishedJson = (l: Logo, position: number): string =>
+  JSON.stringify({ id: l.id, key: l.key, w: l.w, h: l.h, position });
+
+/** Published logo rows (published_json strings) as the snapshot array, in strip order. */
+export function publishedLogos(rows: { id: string; v: string }[]): Logo[] {
+  return rows
+    .map((r) => ({ ...parse<Logo & { position: number }>(r.v), id: r.id }))
+    .sort((x, y) => x.position - y.position || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))
+    .map(({ id, key, w, h }) => ({ id, key, w, h }));
 }
 
 /** Gallery order: `sort` ascending (unsorted last), then id. Deterministic,
@@ -164,8 +163,6 @@ export function sortGallery(items: GalleryItem[]): GalleryItem[] {
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   });
 }
-
-const sortById = <T extends { id: string }>(xs: T[]) => xs.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
 const parse = <T>(s: string): T => JSON.parse(s) as T;
 
@@ -209,13 +206,13 @@ export async function readSnapshot(db: D1Database, state: State): Promise<Snapsh
 /** The published snapshot plus the publish id read in the same batch, so the
  *  two always describe the same publish. */
 export async function readPublishedVersioned(db: D1Database): Promise<{ snap: Snapshot; id: string }> {
-  const [meta, text, slots, gallery, rings, clients] = await db.batch([
+  const [meta, text, slots, gallery, rings, logos] = await db.batch([
     db.prepare(VERSION_SQL),
     db.prepare("SELECT key, locale, published AS v FROM text_values WHERE published IS NOT NULL ORDER BY key, locale"),
     db.prepare("SELECT slot, published_json AS v FROM slot_values WHERE published_json IS NOT NULL ORDER BY slot"),
     db.prepare("SELECT id, published_json AS v FROM gallery_items WHERE published_json IS NOT NULL"),
     db.prepare("SELECT service, published_json AS v FROM ring_picks WHERE published_json IS NOT NULL ORDER BY service"),
-    db.prepare("SELECT id, published_json AS v FROM clients WHERE published_json IS NOT NULL"),
+    db.prepare("SELECT id, published_json AS v FROM logos WHERE published_json IS NOT NULL"),
   ]);
   const version = versionOf(meta.results[0] as { rev: number; id: string | null } | undefined);
   const s = emptySnapshot(version.rev);
@@ -228,7 +225,8 @@ export async function readPublishedVersioned(db: D1Database): Promise<{ snap: Sn
     (gallery.results as { id: string; v: string }[]).map((r) => ({ ...parse<GalleryItem>(r.v), id: r.id })),
   );
   for (const r of rings.results as { service: string; v: string }[]) s.rings[r.service] = parse<string[]>(r.v);
-  s.clients = sortById((clients.results as { id: string; v: string }[]).map((r) => ({ ...parse<Client>(r.v), id: r.id })));
+  const pl = publishedLogos(logos.results as { id: string; v: string }[]);
+  if (pl.length) s.logos = pl;
   return { snap: s, id: version.id };
 }
 
@@ -239,19 +237,19 @@ export async function readDraftWith(
   db: D1Database,
   extra: D1PreparedStatement[],
 ): Promise<{ snap: Snapshot; extra: D1Result[] }> {
-  const [meta, text, slots, gallery, rings, clients, ...more] = await db.batch([
+  const [meta, text, slots, gallery, rings, logos, ...more] = await db.batch([
     db.prepare(REV_SQL),
     db.prepare("SELECT key, locale, draft AS v, rev FROM text_values ORDER BY key, locale"),
     db.prepare("SELECT slot, draft_json AS v, rev FROM slot_values ORDER BY slot"),
     db.prepare(
-      "SELECT id, src, poster, cat, sub, ratio, date, alt_ar, alt_en, client_id, hidden, sort, state, rev FROM gallery_items",
+      "SELECT id, src, poster, cat, sub, ratio, date, alt_ar, alt_en, hidden, sort, state, rev FROM gallery_items",
     ),
     db.prepare("SELECT service, item_ids_json AS v, state, rev FROM ring_picks ORDER BY service"),
-    db.prepare(`SELECT ${CLIENT_COLS}, state, rev FROM clients`),
+    db.prepare(`SELECT ${LOGO_COLS}, state, rev FROM logos ORDER BY position, id`),
     ...extra,
   ]);
   const s = emptySnapshot((meta.results[0] as { rev: number } | undefined)?.rev ?? 0);
-  const locks: Locks = { text: {}, slots: {}, gallery: {}, rings: {}, clients: {} };
+  const locks: Locks = { text: {}, slots: {}, gallery: {}, rings: {}, logos: {} };
 
   for (const r of text.results as { key: string; locale: "ar" | "en"; v: string | null; rev: number }[]) {
     (locks.text[r.key] ??= {})[r.locale] = r.rev;
@@ -270,11 +268,12 @@ export async function readDraftWith(
     locks.rings[r.service] = r.rev;
     if (r.state === "active") s.rings[r.service] = parse<string[]>(r.v);
   }
-  for (const r of clients.results as (ClientRow & { state: string; rev: number })[]) {
-    locks.clients[r.id] = r.rev;
-    if (r.state === "active") s.clients.push(clientFromRow(r));
+  const live: Logo[] = [];
+  for (const r of logos.results as (LogoRow & { state: string; rev: number })[]) {
+    locks.logos[r.id] = r.rev;
+    if (r.state === "active") live.push(logoFromRow(r));
   }
-  sortById(s.clients);
+  if (live.length) s.logos = live;
   s.locks = locks;
   return { snap: s, extra: more };
 }

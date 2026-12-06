@@ -10,14 +10,13 @@
 //   text_values  every (key, locale) in the snapshot: draft = its value
 //                (INSERT or UPDATE); every other row: draft = NULL (default).
 //   slot_values  the same with draft_json.
-//   clients / gallery_items / ring_picks (E-07b)
+//   logos / gallery_items / ring_picks (E-07b)
 //                every row in the snapshot: its columns from the JSON,
 //                state 'active' (INSERT or UPDATE); every other active row:
 //                state 'deleted' (a staged removal, as the gallery admin
-//                stages one). Clients go first: gallery_items.client_id
-//                references them, and a client the table never had is
-//                written as NULL rather than failing the batch. A client's
-//                line/year/url (0003) missing from the snapshot are NULL.
+//                stages one). A logo's position is its index in the
+//                snapshot's list; a revision with no logos (every one made
+//                before them) stages every logo as removed.
 //   audit        one 'restore' row, target 'rev:<id>'.
 // Only rows whose draft actually changes are written, and each of them gets
 // rev + 1, so a save still holding a pre-restore lock is a 409 and publish's
@@ -29,7 +28,7 @@
 import type { AdminCtx, Env } from "../index";
 import type { Snapshot } from "../store";
 import { emptySnapshot } from "../store";
-import { validateClient, validateGalleryItem, validateRing, validateSlot, validateText } from "../validate";
+import { validateGalleryItem, validateLogo, validateRing, validateSlot, validateText } from "../validate";
 import { diff } from "./diff";
 import { json } from "./http";
 
@@ -81,7 +80,7 @@ async function list(db: D1Database, url: URL): Promise<Response> {
   );
 }
 
-/** The statements that make the draft equal `snap` (text, slots, clients,
+/** The statements that make the draft equal `snap` (text, slots, logos,
  *  gallery, rings), plus what had to be skipped. */
 export function restoreStatements(db: D1Database, snap: Snapshot, by: string) {
   const skipped: string[] = [];
@@ -101,18 +100,14 @@ export function restoreStatements(db: D1Database, snap: Snapshot, by: string) {
     if (ok.ok && ok.value) slots.push([id, JSON.stringify(ok.value)]);
     else skipped.push(`slot:${id}`);
   }
-  // [id, name_ar, name_en, line_ar, line_en, year, url]: the clients columns. A detail the snapshot
-  // leaves out (every pre-0003 revision) is NULL, so restoring it clears a detail added since.
-  const clients: (string | number | null)[][] = [];
-  for (const c of snap.clients ?? []) {
-    const ok = validateClient(c);
-    if (ok.ok) {
-      const v = ok.value;
-      clients.push([v.id, v.name.ar, v.name.en, v.line?.ar ?? null, v.line?.en ?? null, v.year ?? null, v.url ?? null]);
-    }
-    else skipped.push(`client:${(c as { id?: unknown })?.id}`);
+  // [id, key, w, h, position]: the logos columns; position = the logo's index in the snapshot
+  const logos: (string | number)[][] = [];
+  for (const l of snap.logos ?? []) {
+    const ok = validateLogo(l);
+    if (ok.ok) logos.push([ok.value.id, ok.value.key, ok.value.w, ok.value.h, logos.length]);
+    else skipped.push(`logo:${(l as { id?: unknown })?.id}`);
   }
-  // [id, src, poster, cat, sub, ratio, date, alt_ar, alt_en, client_id, hidden, sort]: the gallery_items columns
+  // [id, src, poster, cat, sub, ratio, date, alt_ar, alt_en, hidden, sort]: the gallery_items columns
   const gallery: (string | number | null)[][] = [];
   const visible = new Map<string, string | undefined>();
   for (const g of snap.gallery ?? []) {
@@ -125,7 +120,7 @@ export function restoreStatements(db: D1Database, snap: Snapshot, by: string) {
     if (!it.hidden) visible.set(it.id, it.cat);
     gallery.push([
       it.id, it.src ?? null, it.poster ?? null, it.cat ?? null, it.sub ?? null, it.ratio ?? null, it.date ?? null,
-      it.alt?.ar ?? null, it.alt?.en ?? null, it.client ?? null, it.hidden ? 1 : 0, it.sort ?? null,
+      it.alt?.ar ?? null, it.alt?.en ?? null, it.hidden ? 1 : 0, it.sort ?? null,
     ]);
   }
   // a ring may hold its defaults, MEDIA files of its category, and the
@@ -138,12 +133,12 @@ export function restoreStatements(db: D1Database, snap: Snapshot, by: string) {
   }
   const textJson = JSON.stringify(text);
   const slotsJson = JSON.stringify(slots);
-  const clientsJson = JSON.stringify(clients);
+  const logosJson = JSON.stringify(logos);
   const galleryJson = JSON.stringify(gallery);
   const ringsJson = JSON.stringify(rings);
   const col = (i: number) => `json_extract(value, '$[${i}]')`;
-  const CLIENT_COLS = ["name_ar", "name_en", "line_ar", "line_en", "year", "url"];
-  const GALLERY_COLS = ["src", "poster", "cat", "sub", "ratio", "date", "alt_ar", "alt_en", "client_id", "hidden", "sort"];
+  const LOGO_COLS = ["key", "w", "h", "position"];
+  const GALLERY_COLS = ["src", "poster", "cat", "sub", "ratio", "date", "alt_ar", "alt_en", "hidden", "sort"];
 
   const stmts = [
     // present in the snapshot: set the draft (insert the row if there is none)
@@ -180,28 +175,27 @@ export function restoreStatements(db: D1Database, snap: Snapshot, by: string) {
            WHERE json_extract(value, '$[0]') = slot_values.slot)`,
       )
       .bind(slotsJson, by),
-    // clients before gallery_items (client_id references them)
     db
       .prepare(
-        `INSERT INTO clients (id, ${CLIENT_COLS.join(", ")}, state, updated_by)
-         SELECT ${col(0)}, ${col(1)}, ${col(2)}, ${col(3)}, ${col(4)}, ${col(5)}, ${col(6)}, 'active', ?2
+        `INSERT INTO logos (id, ${LOGO_COLS.join(", ")}, state, created_by, updated_by)
+         SELECT ${col(0)}, ${col(1)}, ${col(2)}, ${col(3)}, ${col(4)}, 'active', ?2, ?2
          FROM json_each(?1) WHERE true
-         ON CONFLICT (id) DO UPDATE SET ${CLIENT_COLS.map((c) => `${c} = excluded.${c}`).join(", ")}, state = 'active',
+         ON CONFLICT (id) DO UPDATE SET ${LOGO_COLS.map((c) => `${c} = excluded.${c}`).join(", ")}, state = 'active',
            rev = rev + 1, updated_at = ${NOW}, updated_by = ?2
-         WHERE clients.state IS NOT 'active' OR ${CLIENT_COLS.map((c) => `clients.${c} IS NOT excluded.${c}`).join(" OR ")}`,
+         WHERE logos.state IS NOT 'active' OR ${LOGO_COLS.map((c) => `logos.${c} IS NOT excluded.${c}`).join(" OR ")}`,
       )
-      .bind(clientsJson, by),
+      .bind(logosJson, by),
     db
       .prepare(
-        `UPDATE clients SET state = 'deleted', rev = rev + 1, updated_at = ${NOW}, updated_by = ?2
-         WHERE state = 'active' AND NOT EXISTS (SELECT 1 FROM json_each(?1) WHERE ${col(0)} = clients.id)`,
+        `UPDATE logos SET state = 'deleted', rev = rev + 1, updated_at = ${NOW}, updated_by = ?2
+         WHERE state = 'active' AND NOT EXISTS (SELECT 1 FROM json_each(?1) WHERE ${col(0)} = logos.id)`,
       )
-      .bind(clientsJson, by),
+      .bind(logosJson, by),
     db
       .prepare(
         `INSERT INTO gallery_items (id, ${GALLERY_COLS.join(", ")}, state, updated_by)
          SELECT ${col(0)}, ${col(1)}, ${col(2)}, ${col(3)}, ${col(4)}, ${col(5)}, ${col(6)}, ${col(7)}, ${col(8)},
-           CASE WHEN EXISTS (SELECT 1 FROM clients WHERE id = ${col(9)}) THEN ${col(9)} END, ${col(10)}, ${col(11)}, 'active', ?2
+           ${col(9)}, ${col(10)}, 'active', ?2
          FROM json_each(?1) WHERE true
          ON CONFLICT (id) DO UPDATE SET ${GALLERY_COLS.map((c) => `${c} = excluded.${c}`).join(", ")}, state = 'active',
            rev = rev + 1, updated_at = ${NOW}, updated_by = ?2

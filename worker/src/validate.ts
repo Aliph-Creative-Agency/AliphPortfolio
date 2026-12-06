@@ -1,7 +1,7 @@
 // Server-side validation of everything an admin can write, by the registry
 // (worker/src/generated/registry.json) and the defaults it was generated
 // from. Every write handler (editor team: text + slots; gallery team:
-// gallery, rings, clients) runs its input through these BEFORE touching D1
+// gallery, rings, logos) runs its input through these BEFORE touching D1
 // and answers a failure with `badRequest(result)` — a 400 the editor can show
 // next to the field. worker/CONTENT_API.md "Validation" is the contract.
 //
@@ -10,14 +10,14 @@
 // innerHTML (renderLibrary's fill(): the SUBCATS name) and writes I18N values
 // into double-quoted attributes (aria-label on the lightbox and the thumbs,
 // renderServiceSections). The boot merge feeds published values into those
-// tables, so `<`, `>` and `"` are refused in every text value, alt and client
+// tables, so `<`, `>` and `"` are refused in every text value, alt and
 // name (P-10a) instead of being escaped sink by sink; “ ” stand in for ".
 // Also refused is what text cannot carry: control characters, and line breaks
 // outside a `richline`.
 
 import registry from "./generated/registry.json";
 import defaults from "./generated/defaults.json";
-import type { SlotValue, Pair, GalleryItem, Client } from "./store";
+import type { SlotValue, Pair, GalleryItem, Logo } from "./store";
 
 export type Invalid = { ok: false; error: string; field?: string };
 export type Valid<T> = { ok: true; value: T };
@@ -179,7 +179,7 @@ export function validateRing(
   return good(ids as string[]);
 }
 
-/* ── gallery + clients ────────────────────────────────────────────── */
+/* ── gallery + logos ────────────────────────────────────────────── */
 
 const CAT_IDS = new Set((defaults.CATS as { id: string }[]).map((c) => c.id).filter((id) => id !== "all"));
 const SUBS = defaults.SUBCATS as Record<string, { id: string }[]>;
@@ -238,9 +238,7 @@ export function validateGalleryItem(v: unknown): Result<GalleryItem> {
         out.alt = a.value;
         break;
       }
-      case "client":
-        if (typeof x !== "string" || !ID_RE.test(x)) return bad("bad client id", k);
-        out.client = x;
+      case "client": // client profiles are gone: an old revision's value is dropped, not refused
         break;
       case "hidden":
         if (typeof x !== "boolean") return bad("hidden must be a boolean", k);
@@ -262,66 +260,22 @@ export function validateGalleryItem(v: unknown): Result<GalleryItem> {
   return good(out);
 }
 
-export const CLIENT_NAME_MAX = 80;
-export const CLIENT_LINE_MAX = 120;
-export const CLIENT_URL_MAX = 2048;
+/** An uploaded logo's key (logos/upload.ts writes only these). */
+export const LOGO_KEY_RE = /^admin\/logos\/[a-z0-9-]{1,60}\.(png|jpg|webp|avif)$/;
+export const LOGO_DIM_MAX = 20000;
 
-/* "not given": the admin form sends "" for an empty field, a revision leaves
-   the key out, an API caller may send null */
-const blank = (x: unknown) => x === undefined || x === null || (typeof x === "string" && x.trim() === "");
-
-/** A client as it is stored (snapshot shape, CONTENT_API.md "Gallery and
- *  clients"): names required; `line`, `year`, `url` optional and left out
- *  when blank, so the result is exactly what clientFromRow reads back.
- *  year: an integer 1000-9999, or a 4-digit string (stored as a number).
- *  url: https only, stored as `new URL(u).href` (which percent-encodes
- *  `<`, `>` and `"`). Keys other than these are ignored. */
-export function validateClient(v: unknown): Result<Client> {
-  if (typeof v !== "object" || v === null || Array.isArray(v)) return bad("client must be an object", "client");
-  const c = v as { id?: unknown; name?: { ar?: unknown; en?: unknown }; line?: unknown; year?: unknown; url?: unknown };
-  if (typeof c.id !== "string" || !ID_RE.test(c.id)) return bad("bad id", "id");
-  for (const l of ["ar", "en"] as const) {
-    const s = c.name?.[l];
-    if (typeof s !== "string" || s.length < 1 || CONTROL_OR_NL.test(s)) return bad("name is required", `name.${l}`);
-    if (MARKUP.test(s)) return bad(MARKUP_ERROR, `name.${l}`);
-    if (s.length > CLIENT_NAME_MAX) return bad(`longer than ${CLIENT_NAME_MAX} characters`, `name.${l}`);
-  }
-  const out: Client = { id: c.id, name: { ar: c.name!.ar as string, en: c.name!.en as string } };
-
-  if (!blank(c.line)) {
-    if (typeof c.line !== "object" || Array.isArray(c.line)) return bad("line must be {ar, en}", "line");
-    const src = c.line as { ar?: unknown; en?: unknown };
-    const line: Pair = {};
-    for (const l of ["ar", "en"] as const) {
-      const s = src[l];
-      if (blank(s)) continue;
-      if (typeof s !== "string") return bad("line must be text", `line.${l}`);
-      if (CONTROL_OR_NL.test(s)) return bad("one line, no line breaks", `line.${l}`);
-      if (MARKUP.test(s)) return bad(MARKUP_ERROR, `line.${l}`);
-      if (s.length > CLIENT_LINE_MAX) return bad(`longer than ${CLIENT_LINE_MAX} characters`, `line.${l}`);
-      line[l] = s;
+/** A logo as it is stored (snapshot shape, CONTENT_API.md "Logos"): id, the
+ *  R2 key of an uploaded logo, and its pixel size. Other keys are ignored. */
+export function validateLogo(v: unknown): Result<Logo> {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return bad("logo must be an object", "logo");
+  const l = v as { id?: unknown; key?: unknown; w?: unknown; h?: unknown };
+  if (typeof l.id !== "string" || !ID_RE.test(l.id)) return bad("bad id", "id");
+  if (typeof l.key !== "string" || !LOGO_KEY_RE.test(l.key)) return bad("not an uploaded logo key (admin/logos/…)", "key");
+  for (const d of ["w", "h"] as const) {
+    const n = l[d];
+    if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > LOGO_DIM_MAX) {
+      return bad(`${d} must be a whole number of pixels from 1 to ${LOGO_DIM_MAX}`, d);
     }
-    if (line.ar !== undefined || line.en !== undefined) out.line = line;
   }
-
-  if (!blank(c.year)) {
-    const y = typeof c.year === "string" && /^\d{4}$/.test(c.year.trim()) ? Number(c.year.trim()) : c.year;
-    if (typeof y !== "number" || !Number.isInteger(y) || y < 1000 || y > 9999) return bad("a 4-digit year", "year");
-    out.year = y;
-  }
-
-  if (!blank(c.url)) {
-    if (typeof c.url !== "string" || CONTROL_OR_NL.test(c.url)) return bad("not a web address", "url");
-    let u: URL;
-    try {
-      u = new URL(c.url.trim());
-    } catch {
-      return bad("not a web address", "url");
-    }
-    if (u.protocol !== "https:") return bad("the address must start with https://", "url");
-    if (u.username || u.password) return bad("no user name or password in the address", "url");
-    if (u.href.length > CLIENT_URL_MAX) return bad(`longer than ${CLIENT_URL_MAX} characters`, "url");
-    out.url = u.href;
-  }
-  return good(out);
+  return good({ id: l.id, key: l.key, w: l.w as number, h: l.h as number });
 }

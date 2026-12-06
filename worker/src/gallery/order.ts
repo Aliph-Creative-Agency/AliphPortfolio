@@ -112,7 +112,7 @@ export async function orderPost(request: Request, env: Env, ctx: AdminCtx): Prom
     const reset =
       state.get(e.id) === "deleted"
         ? "src = NULL, poster = NULL, cat = NULL, sub = NULL, ratio = NULL, date = NULL, alt_ar = NULL, alt_en = NULL, " +
-          "client_id = NULL, hidden = 0, state = 'active', "
+          "hidden = 0, state = 'active', "
         : "";
     return db
       .prepare(

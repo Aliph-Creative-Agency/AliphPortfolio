@@ -18,7 +18,7 @@
 //            leaves publish() an empty diff: it still records a revision, and
 //            `changed` comes back [] (nothing went live that was not live).
 // Discard restores published → draft for every table (history.ts restoreStatements, fed the live snapshot), rev + 1
-// on every row it touches so stale saves 409. Rows with no live copy (a new upload, ring pick, client) become
+// on every row it touches so stale saves 409. Rows with no live copy (a new upload, ring pick, logo) become
 // state 'deleted'; publish purges those.
 
 import type { AdminCtx, Env } from "../index";
@@ -40,7 +40,7 @@ const FP_SQL =
     rowsFp("slot_values", "slot", "slot"),
     rowsFp("gallery_items", "id", "id"),
     rowsFp("ring_picks", "service", "service"),
-    rowsFp("clients", "id", "id"),
+    rowsFp("logos", "id", "id"),
   ].join(" || '|' || ");
 
 async function hash(s: string): Promise<string> {
@@ -122,19 +122,19 @@ export async function publishRoute(path: string, request: Request, env: Env, ctx
     return json({ rev: r.rev, publishedAt: r.publishedAt, changed: diff(r.snapshot, before) });
   }
 
-  // discard: everything back to the live state (text, slots, gallery, rings, clients)
+  // discard: everything back to the live state (text, slots, gallery, rings, logos)
   if (!s.changes.length) return json({ discarded: [] });
   const discarded = s.changes;
   const detail = JSON.stringify(
     Object.fromEntries(
-      (["text", "slots", "gallery", "rings", "clients"] as const).map((k) => [
+      (["text", "slots", "gallery", "rings", "logos"] as const).map((k) => [
         k,
         discarded.filter((c) => c.section === k).map((c) => c.id),
       ]),
     ),
   );
   // restoreStatements(published snapshot) rebuilds every table from the live snapshot: rows absent from it
-  // (an unpublished upload, ring or client) become state deleted, which publish purges.
+  // (an unpublished upload, ring or logo) become state deleted, which publish purges.
   const { stmts } = restoreStatements(db, s.published, ctx.adminEmail);
   try {
     await db.batch([
