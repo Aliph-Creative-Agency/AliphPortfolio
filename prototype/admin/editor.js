@@ -261,7 +261,8 @@
     toastTimer = setTimeout(function () { t.hidden = true; }, 5000);
   }
   /* A change row reads "Page · Section · what": the registry's page and section for text (the first 40 characters of the
-     text when this page can read it), "About · Media · photo 3" for a picture, then Library · Gallery, Rings, Client logos.
+     text when this page can read it), "About · Media · photo 3" for a picture, then Library · Gallery, Rings, Client logos,
+     Library · Tech solutions · profile.
      The raw key is never shown. */
   var SECTION_TITLES = {
     "nav-big": "Navigation", hero: "Hero", services: "Services", script: "Script", testiRotor: "Testimonials", contact: "Contact",
@@ -288,6 +289,8 @@
       parts = ["Rings", c.id];
     } else if (c.section === "logos") {
       parts = ["Library", "Client logo"];
+    } else if (c.section === "tech") {
+      parts = ["Library", "Tech solutions", "profile"];
     } else {
       var e = entryOf(c.id);
       parts = [PAGE_NAMES[c.page || (e && e.page)] || "Site", (e && (SECTION_TITLES[e.section] || titleCase(e.section))) || "Text"];
@@ -301,9 +304,10 @@
   function describe(c) { return rowLabel(c, true); }
   /* the changes per page, then one "Gallery: N changes" line */
   function changeList(changes) {
-    var groups = {}, order = [], gallery = 0, logos = 0, nodes = [];
+    var groups = {}, order = [], gallery = 0, logos = 0, tech = 0, nodes = [];
     changes.forEach(function (c) {
       if (c.section === "logos") { logos++; return; }
+      if (c.section === "tech") { tech++; return; }
       if (c.section === "gallery") { gallery++; return; }
       var p = c.page || "other";
       if (!groups[p]) { groups[p] = []; order.push(p); }
@@ -316,6 +320,7 @@
     });
     if (gallery) nodes.push(h("p", { class: "ed-dialog-page", text: "Gallery: " + n(gallery) }));
     if (logos) nodes.push(h("p", { class: "ed-dialog-page", text: "Client logos: " + n(logos) }));
+    if (tech) nodes.push(h("p", { class: "ed-dialog-page", text: "Tech solutions: " + n(tech) }));
     return nodes;
   }
   function closeModal() {
