@@ -21,6 +21,7 @@ import { isEmpty } from "./store";
 import { editorRoute } from "./editor/routes";
 import { galleryRoute } from "./gallery/routes";
 import { logosRoute } from "./logos/routes";
+import { techRoute } from "./tech/routes";
 
 export interface Env extends AccessEnv, CacheEnv {
   ASSETS: Fetcher;
@@ -137,6 +138,8 @@ async function admin(request: Request, env: Env, url: URL, ctx: AdminCtx): Promi
     if (url.pathname === "/api/admin/content" && request.method === "GET") return draftContent(env);
     const l = await logosRoute(request, env, url, ctx); // client logos (worker/src/logos)
     if (l) return l;
+    const t = await techRoute(request, env, url, ctx); // tech solutions profiles (worker/src/tech)
+    if (t) return t;
     const g = await galleryRoute(request, env, url, ctx); // uploads, gallery, rings (worker/src/gallery)
     if (g) return g;
     return json({ error: "not found" }, 404);

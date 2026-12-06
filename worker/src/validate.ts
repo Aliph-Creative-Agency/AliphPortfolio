@@ -17,7 +17,8 @@
 
 import registry from "./generated/registry.json";
 import defaults from "./generated/defaults.json";
-import type { SlotValue, Pair, GalleryItem, Logo } from "./store";
+import type { SlotValue, Pair, GalleryItem, Logo, TechProfile, TechType, BiText } from "./store";
+import { DEFAULT_TECH, TECH_TYPE_IDS } from "./store";
 
 export type Invalid = { ok: false; error: string; field?: string };
 export type Valid<T> = { ok: true; value: T };
@@ -278,4 +279,107 @@ export function validateLogo(v: unknown): Result<Logo> {
     }
   }
   return good({ id: l.id, key: l.key, w: l.w as number, h: l.h as number });
+}
+
+/* ── tech solutions profiles ──────────────────────────────────────── */
+
+/** An uploaded tech image's key (tech/upload.ts writes only these). */
+export const TECH_KEY_RE = /^admin\/tech\/[a-z0-9-]{1,60}\.(png|jpg|webp|avif)$/;
+/** The built-in profiles' own files (main.js PROJECTS): the only site paths a profile may name. */
+export const TECH_SITE_REFS: ReadonlySet<string> = new Set(DEFAULT_TECH.flatMap((t) => [t.cover, ...t.shots].filter(Boolean)));
+const SITE_REF_RE = /^\/assets\/shots\/[a-z0-9][a-z0-9-]{0,80}\.webp$/;
+export const isTechRef = (v: unknown): v is string =>
+  typeof v === "string" && (TECH_KEY_RE.test(v) || (SITE_REF_RE.test(v) && TECH_SITE_REFS.has(v)));
+
+export const TECH_MAX = { name: 120, tagline: 200, desc: 300, body: 4000, url: 500, shots: 12 } as const;
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const TECH_FIELDS = new Set(["id", "name", "tagline", "desc", "body", "type", "url", "date", "cover", "shots"]);
+
+/** A link a visitor may be sent to: http(s) only, no credentials, no spaces or markup characters. */
+export function validTechUrl(v: unknown): Result<string> {
+  if (v === undefined || v === "") return good("");
+  if (typeof v !== "string") return bad("the link must be text", "url");
+  if (v.length > TECH_MAX.url) return bad(`longer than ${TECH_MAX.url} characters`, "url");
+  if (/[\s<>"'`\\\u0000-\u001F\u007F]/.test(v)) return bad("the link has spaces or characters a link cannot carry", "url");
+  if (!/^https?:\/\//i.test(v)) return bad("the link must start with https:// or http://", "url");
+  let u: URL;
+  try {
+    u = new URL(v);
+  } catch {
+    return bad("not a valid link", "url");
+  }
+  if ((u.protocol !== "https:" && u.protocol !== "http:") || !u.hostname || !u.hostname.includes(".")) {
+    return bad("not a valid link", "url");
+  }
+  if (u.username || u.password) return bad("a link with a user name or password is not allowed", "url");
+  return good(v);
+}
+
+function techText(v: unknown, field: string, min: number, max: number, lines: boolean): Result<BiText> {
+  if (v === undefined) v = {};
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return bad(`${field} must be {ar, en}`, field);
+  const out: BiText = { ar: "", en: "" };
+  for (const [l, s] of Object.entries(v as Record<string, unknown>)) {
+    if (l !== "ar" && l !== "en") return bad("unknown language", `${field}.${l}`);
+    if (typeof s !== "string") return bad("must be text", `${field}.${l}`);
+    out[l] = s;
+  }
+  for (const l of ["en", "ar"] as const) {
+    const s = out[l];
+    if ((lines ? CONTROL : CONTROL_OR_NL).test(s)) {
+      return bad(lines ? "control characters are not allowed" : "line breaks are not allowed here", `${field}.${l}`);
+    }
+    if (MARKUP.test(s)) return bad(MARKUP_ERROR, `${field}.${l}`);
+    if (s.trim().length < min) return bad("required", `${field}.${l}`);
+    if (s.length > max) return bad(`longer than ${max} characters`, `${field}.${l}`);
+  }
+  return good(out);
+}
+
+/** A Tech solutions profile as it is stored (snapshot shape, CONTENT_API.md
+ *  "Tech"). Missing optional fields are "" (or [] for shots); `type` and both
+ *  names are required. `id` is checked only when present (the API makes it). */
+export function validateTech(v: unknown): Result<TechProfile> {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return bad("profile must be an object", "profile");
+  const p = v as Record<string, unknown>;
+  for (const k of Object.keys(p)) if (!TECH_FIELDS.has(k)) return bad("unknown field", k);
+  if (p.id !== undefined && (typeof p.id !== "string" || !ID_RE.test(p.id) || p.id.length > 64)) return bad("bad id", "id");
+  const name = techText(p.name, "name", 1, TECH_MAX.name, false);
+  if (!name.ok) return name;
+  const tagline = techText(p.tagline, "tagline", 0, TECH_MAX.tagline, false);
+  if (!tagline.ok) return tagline;
+  const desc = techText(p.desc, "desc", 0, TECH_MAX.desc, false);
+  if (!desc.ok) return desc;
+  const body = techText(p.body, "body", 0, TECH_MAX.body, true);
+  if (!body.ok) return body;
+  if (typeof p.type !== "string" || !(TECH_TYPE_IDS as readonly string[]).includes(p.type)) {
+    return bad(`type must be one of ${TECH_TYPE_IDS.join(", ")}`, "type");
+  }
+  const url = validTechUrl(p.url);
+  if (!url.ok) return url;
+  const date = p.date ?? "";
+  if (typeof date !== "string" || (date !== "" && !MONTH_RE.test(date))) return bad("date must be YYYY-MM", "date");
+  const cover = p.cover ?? "";
+  if (cover !== "" && !isTechRef(cover)) return bad("not an uploaded tech image (admin/tech/…)", "cover");
+  const shots = p.shots ?? [];
+  if (!Array.isArray(shots)) return bad("shots must be a list", "shots");
+  if (shots.length > TECH_MAX.shots) return bad(`at most ${TECH_MAX.shots} screenshots`, "shots");
+  const seen = new Set<string>();
+  for (const [i, s] of shots.entries()) {
+    if (!isTechRef(s)) return bad("not an uploaded tech image (admin/tech/…)", `shots.${i}`);
+    if (seen.has(s)) return bad("listed twice", `shots.${i}`);
+    seen.add(s);
+  }
+  return good({
+    id: typeof p.id === "string" ? p.id : "",
+    name: name.value,
+    tagline: tagline.value,
+    desc: desc.value,
+    body: body.value,
+    type: p.type as TechType,
+    url: url.value,
+    date,
+    cover: cover as string,
+    shots: shots as string[],
+  });
 }
