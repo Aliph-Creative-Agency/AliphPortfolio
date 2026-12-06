@@ -174,7 +174,7 @@ describe("caching and the rest of the routes", () => {
     const res = await page("/");
     await res.arrayBuffer();
     const etag = res.headers.get("etag")!;
-    expect(etag).toMatch(/^W\/".*-r5"$/);
+    expect(etag).toMatch(/^W\/".*-r5(-v[A-Za-z0-9.-]+)?"$/);
     expect(res.headers.get("content-length")).toBeNull();
 
     const again = await page("/", { headers: { "if-none-match": etag } });
@@ -195,7 +195,7 @@ describe("caching and the rest of the routes", () => {
     await run("UPDATE meta SET v = '6' WHERE k = 'publish_rev'");
     const next = await page("/", { headers: { "if-none-match": etag } });
     expect(next.status).toBe(200);
-    expect(next.headers.get("etag")).toMatch(/-r6"$/);
+    expect(next.headers.get("etag")).toMatch(/-r6(-v[A-Za-z0-9.-]+)?"$/);
     await next.arrayBuffer();
   });
 

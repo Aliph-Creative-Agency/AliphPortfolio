@@ -36,6 +36,11 @@ binding = "ASSETS"
 # trailing-slash variants (/about/, /library/).
 run_worker_first = ["/", "/about*", "/library*", "/*.html", "/api/*", "/admin*"]
 
+# The deployed version id, folded into the rendered-page cache key and ETag so
+# a Worker code deploy never serves a page rendered by the old code.
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+
 # ── Admin content store (admin build, 2026-11-12) ──────────────────
 # D1 holds drafts, published overrides, revisions and the audit log
 # (schema: migrations/). Everything in development is LOCAL miniflare state
