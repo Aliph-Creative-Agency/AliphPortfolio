@@ -5,7 +5,8 @@
 //   Add     POST   /api/admin/logos                {key, w, h} -> 201 {logo}   (w, h = the picture's own pixels)
 //   Remove  DELETE /api/admin/logos/:id?rev=n      -> 200
 //   Order   PUT    /api/admin/logos/order          {items: [{id, rev}]} every logo, new order -> 200 {logos}; 409 stale
-// The picture is sent as it is (a PNG keeps its transparency): no resize, no re-encode.
+// Before upload trim.js cuts the empty border (transparent or one solid colour) and sends a PNG; with nothing to cut
+// the picture is sent as it is. No resize, never upscaled.
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => {
@@ -14,6 +15,8 @@ const el = (tag, cls, text) => {
   if (text != null) n.textContent = text;
   return n;
 };
+
+import { trimLogo } from "./trim.js";
 
 const MAX = 5 * 1024 * 1024;
 const TYPES = { png: "image/png", webp: "image/webp", jpg: "image/jpeg", jpeg: "image/jpeg", avif: "image/avif" };
@@ -100,9 +103,12 @@ async function addOne(file) {
   if (file.size > MAX) return `${label}: that logo is over 5 MB. Save it smaller and try again.`;
   const size = await measure(file);
   if (!size) return `${label}: this logo could not be read. Save it again as a PNG.`;
+  const t = await trimLogo(file); // cuts empty borders; the original when there is nothing to cut or it fails
+  const body = t.trimmed ? t.blob : file;
+  if (t.trimmed) { size.w = t.w; size.h = t.h; }
   let up;
   try {
-    up = await fetch("/api/admin/logos/upload", { method: "POST", headers: { "x-file-name": label }, body: file });
+    up = await fetch("/api/admin/logos/upload", { method: "POST", headers: { "x-file-name": t.trimmed ? t.name : label }, body });
   } catch {
     return `${label}: ${NETWORK}`;
   }
