@@ -32,7 +32,10 @@ async function run(cfg) {
     return c.pass;
   });
   const api = () => page.evaluate(async () => (await (await fetch("/api/admin/gallery")).json()));
-  const open = async () => { await page.goto(ORIGIN + "/admin/gallery/", { waitUntil: "load" }); await page.waitForFunction(() => /items,/.test(document.getElementById("summary").textContent), null, { timeout: 15000 }); await page.waitForTimeout(800); };
+  const open = async () => { await page.goto(ORIGIN + "/admin/gallery/", { waitUntil: "load" }); await page.waitForFunction(() => /items,/.test(document.getElementById("summary").textContent), null, { timeout: 15000 }); await page.waitForTimeout(800);
+    // design B puts every section on one long page: a drag to an off-screen tile must scroll instantly under the pointer,
+    // as a person's drag does (style.css's smooth scrolling moved the drop target mid-drag; same note as j-grid)
+    await page.addStyleTag({ content: "html { scroll-behavior: auto !important; }" }); };
   const photoTab = async () => { await Promise.resolve(); await page.waitForTimeout(600); };
   const key = (id) => id.replace(/^[a-z0-9]+-/, "");
   const newIds = {};
@@ -256,6 +259,8 @@ async function run(cfg) {
     const ringNames = () => page.evaluate((b) => [...document.querySelectorAll(`${b} .adm-pick .adm-pick-name`)].map((x) => x.textContent), ringBox);
     // U-08: on the phone a ring loads folded to its summary line; open it the way the boss does
     const openRing = async () => {
+      // design B: the Home ring panel is itself folded (details.adm-fold); the boss opens it first
+      if (await page.locator("#m-ring details.adm-fold:not([open])").count()) await tapOrClick(page, "#m-ring details.adm-fold > summary", cfg);
       await page.locator(ringBox).scrollIntoViewIfNeeded();
       if (await page.locator(`${ringBox}:not([open])`).count()) await tapOrClick(page, `${ringBox} > summary`, cfg);
     };

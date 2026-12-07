@@ -56,7 +56,7 @@ async function run(cfg) {
       c.known("U-01", d.controls.length > 0 || d.where, "dashboard has no Publish control and does not say where publishing is");
     });
 
-    if (!cfg.touch) await S(3, "tab-order", "Tab visits the five links in order, each with a visible focus ring", async (c) => {
+    if (!cfg.touch) await S(3, "tab-order", "Tab visits the dashboard tiles in order, each with a visible focus ring", async (c) => {
       const seen = [];
       for (let i = 0; i < 8; i++) {
         await page.keyboard.press("Tab");
@@ -67,8 +67,10 @@ async function run(cfg) {
         if (seen.at(-1).t === "History") break;
       }
       c.note(JSON.stringify(seen));
-      const links = seen.filter((s) => ["Home", "About", "Library", "Gallery", "History"].includes(s.t));
-      c.ok(links.length === 5, `reached ${links.length}/5 links`);
+      // design B: the tiles are Edit website, Media, Tech solutions, (Client reviews when its sheet is set), History
+      const want = await page.evaluate(() => [...document.querySelectorAll(".adm-tile-o b")].filter((b) => b.offsetParent).map((b) => b.textContent.trim()));
+      const links = seen.filter((s) => want.includes(s.t));
+      c.ok(links.length === want.length && links.map((s) => s.t).join() === want.join(), `reached ${links.length}/${want.length} tiles in order`);
       c.ok(links.every((s) => s.ring !== "none"), "a link without a focus ring");
     });
 
@@ -164,13 +166,13 @@ async function run(cfg) {
       await page.waitForTimeout(1500);
       const d = await page.evaluate(() => ({
         h1: document.querySelector("h1").textContent, sum: document.getElementById("summary").textContent,
-        tiles: document.querySelectorAll("#grid button, #grid li").length, tabs: [...document.querySelectorAll("#tabs [role=tab]")].map((t) => t.textContent.trim()),
+        tiles: document.querySelectorAll("#grid button, #grid li").length, tabs: [...document.querySelectorAll("#chips a")].map((t) => t.textContent.trim()), /* B: jump chips, no tabs */
         rings: document.querySelectorAll("#rings > *").length, font: getComputedStyle(document.querySelector("h1")).fontFamily,
         dashFont: null,
       }));
       c.note(JSON.stringify(d));
       c.ok(/^\d+ items, 0 changed and not published$/.test(d.sum), `summary "${d.sum}"`);
-      c.ok(d.tiles > 0 && d.tabs.length > 0, "grid/tabs empty");
+      c.ok(d.tiles > 0 && d.tabs.length > 0, "grid/jump chips empty");
       const g = await page.evaluate(() => ({ grid: Math.round(document.getElementById("grid").getBoundingClientRect().top + scrollY), logos: Math.round(document.getElementById("logos").getBoundingClientRect().top + scrollY), vh: innerHeight }));
       c.note(`grid starts at ${g.grid}px = ${(g.grid / g.vh).toFixed(1)} screens; client logos at ${(g.logos / g.vh).toFixed(1)} screens`);
       if (cfg.touch) c.known("U-08", g.grid < 3 * g.vh, `phone: the pictures start ${(g.grid / g.vh).toFixed(1)} screens down, under the ring panels`);
