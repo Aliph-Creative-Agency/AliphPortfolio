@@ -229,12 +229,16 @@
       input.removeAttribute("aria-invalid");
       dirtyMark();
     });
-    const hintId = o.hint ? id + "-hint" : null;
+    const hintId = o.hint && !o.ghost ? id + "-hint" : null;
     if (hintId) input.setAttribute("aria-describedby", hintId);
+    // ghost: the Arabic column keeps the English hint's height, hidden, so
+    // the two columns' fields stay level side by side
+    const hint = hintId ? el("p", { class: "tk-hint", id: hintId, lang: "en", dir: "ltr", text: o.hint })
+      : o.hint ? el("p", { class: "tk-hint tk-ghost", "aria-hidden": "true", lang: "en", dir: "ltr", text: o.hint }) : null;
     return el("div", { class: "tk-fld" },
       el("label", { for: id, lang: "en", dir: "ltr" }, label, o.required ? el("span", { class: "tk-req", "aria-hidden": "true", text: " *" }) : null),
       input,
-      hintId ? el("p", { class: "tk-hint", id: hintId, lang: "en", dir: "ltr", text: o.hint }) : null);
+      hint);
   }
 
   function lang(code) {
@@ -242,8 +246,8 @@
     return el("div", { class: "tk-lang", lang: en ? "en" : "ar", dir: en ? "ltr" : "rtl" },
       el("b", { lang: "en", dir: "ltr", text: en ? "English" : "Arabic" }),
       field("Title", "name", code, { required: true }),
-      field("Tagline", "tagline", code, { hint: en ? "The line under the title, e.g. Website · Booking" : null }),
-      field("Short line", "desc", code, { hint: en ? "One sentence for the home ring and search results. Empty: the tagline is used." : null }),
+      field("Tagline", "tagline", code, { hint: "The line under the title, e.g. Website · Booking", ghost: !en }),
+      field("Short line", "desc", code, { hint: "One sentence for the home ring and search results. Empty: the tagline is used.", ghost: !en }),
       field("Description", "body", code, { area: true, rows: 7 }));
   }
 

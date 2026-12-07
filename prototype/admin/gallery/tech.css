@@ -70,6 +70,10 @@
 .tk-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; }
 .tk-link .tk-i { inline-size: .875rem; block-size: .875rem; }
 .tk-ft { display: flex; flex-wrap: wrap; align-items: center; gap: var(--tk-s1); margin-block-start: var(--tk-s2); }
+/* A narrow card puts its status on a line of its own, so every card of a
+   width keeps Earlier / Later / Edit on one row whatever its status says. */
+.tk-bd { container-type: inline-size; }
+@container (max-width: 28rem) { .tk-ft > :first-child { flex-basis: 100%; } }
 .tk-state { display: inline-flex; align-items: center; gap: var(--tk-s1); font-size: .875rem; }
 .tk-state::before { content: ""; inline-size: .5rem; block-size: .5rem; border-radius: 50%; background: var(--tk-accent); }
 
@@ -83,6 +87,8 @@
 @media (min-width: 720px) { .tk-ebody { padding: var(--tk-s5); } }
 .tk-bil { display: grid; gap: var(--tk-s5); }
 @media (min-width: 720px) { .tk-bil { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--tk-s5) var(--tk-s6); } }
+.tk-ghost { display: none; }
+@media (min-width: 720px) { .tk-ghost { display: block; visibility: hidden; } }
 .tk-lang { display: grid; gap: var(--tk-s3); align-content: start; min-inline-size: 0; }
 .tk-lang > b { font-size: .8125rem; font-weight: 700; color: var(--tk-mute); padding-block-end: var(--tk-s1); border-block-end: 1px solid var(--tk-line); }
 .tk-fld { display: grid; gap: var(--tk-s1); min-inline-size: 0; align-content: start; }
