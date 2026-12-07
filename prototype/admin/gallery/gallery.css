@@ -65,7 +65,7 @@ input.adm-search { display: block; inline-size: 100%; box-sizing: border-box; mi
 /* library order inside a section (order.js): its bar sits in the section head, on the right */
 .adm-run-bar { display: contents; }
 .adm-phead .adm-sp { order: 1; }
-.adm-run-bar > .adm-x, .adm-run-bar > .adm-btn { order: 2; }
+.adm-run-bar > .adm-x, .adm-run-bar > .adm-btn, .adm-phead > .adm-btn, .adm-phead > .adm-x { order: 2; } /* every head's buttons on the right (Add logos too), as in B */
 .adm-run-note { order: 4; margin: 0; flex: 1 0 100%; min-block-size: 1.4em; color: var(--ink-mute); font-size: .9375rem; }
 .adm-run-note[data-kind="error"] { color: var(--accent); }
 .adm-run-note[data-kind="ok"] { color: var(--ink); }
