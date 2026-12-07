@@ -14,6 +14,7 @@ import {
   validateText,
 } from "../../worker/src/validate";
 import registry from "../../worker/src/generated/registry.json";
+import { resetTech, SEED_TECH_LOCKS as SEED_LOCKS } from "../gallery/helpers";
 
 /* ── Access stand-in (same scheme as auth.test.ts) ── */
 const TEAM = "aliph-test.cloudflareaccess.com";
@@ -54,6 +55,7 @@ beforeEach(async () => {
     ["text_values", "slot_values", "gallery_items", "ring_picks", "logos"].map((t) => db().prepare(`DELETE FROM ${t}`)),
   );
   await run("UPDATE meta SET v = '0' WHERE k = 'publish_rev'");
+  await resetTech();
 });
 
 afterEach(() => fetchSpy.mockRestore());
@@ -139,7 +141,7 @@ describe("draft reads need Access", () => {
       expect(r.status, p).toBe(200);
       expect(r.headers.get("cache-control")).toBe("private, no-store");
       expect(r.headers.get("etag")).toBeNull();
-      expect(await r.json()).toEqual({ ...EMPTY, locks: { text: {}, slots: {}, gallery: {}, rings: {}, logos: {} } });
+      expect(await r.json()).toEqual({ ...EMPTY, locks: { text: {}, slots: {}, gallery: {}, rings: {}, logos: {}, tech: SEED_LOCKS } });
     }
   });
 });
@@ -232,6 +234,7 @@ describe("seeded rows appear in the right state only", () => {
         gallery: { "up-1": 1, "design-haqqak-1.webp": 1 },
         rings: { design: 2, photo: 1 },
         logos: { "l-a": 1, "l-b": 1, "l-c": 1, "l-d": 1 },
+        tech: SEED_LOCKS,
       },
     });
   });

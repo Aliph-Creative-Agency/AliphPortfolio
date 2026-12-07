@@ -25,7 +25,8 @@ const gallery = async (page) => {
   // wrong tile (grown local DB = a long grid). A person's drag auto-scrolls instantly under the pointer, so scroll instantly here.
   await page.addStyleTag({ content: "html { scroll-behavior: auto !important; }" });
   // U-08: on the phone the ring panels load folded; this journey is about the picks, not the fold
-  await page.evaluate(() => document.querySelectorAll("details.adm-ring-box:not([open])").forEach((d) => { d.open = true; }));
+  // design B: the Home ring panel itself is a folded section (details.adm-fold) on every screen; open both levels
+  await page.evaluate(() => document.querySelectorAll("details.adm-fold:not([open]), details.adm-ring-box:not([open])").forEach((d) => { d.open = true; }));
 };
 const publish = (page) => page.evaluate(async () => {
   const c = await (await fetch("/api/admin/changes")).json();
@@ -126,7 +127,7 @@ async function run(label, launch, vp, touch) {
     // a default photo to hide as well (never a video, never in the photo ring by default)
     const ring0 = before.rings.photo.ids;
     d = before.items.find((i) => i.cat === "photo" && i.kind === "default" && !i.video && !i.hidden && !i.deleted && !ring0.includes(i.id)).id;
-    await page.click('.adm-tab[data-cat="photo"]');
+    await page.waitForTimeout(50); // no category tabs: every section is on the page
     await page.waitForSelector(tileSel(mine[0]), { timeout: 10000 });
     const [a, b, c] = mine;
 
@@ -169,7 +170,7 @@ async function run(label, launch, vp, touch) {
 
     // ---- 2. unhide, restore: back on /library
     await gallery(page);
-    await page.click('.adm-tab[data-cat="photo"]');
+    await page.waitForTimeout(50); // no category tabs: every section is on the page
     await openDrawer(b);
     m = await drawerAct("d-hide");
     check(`${label} Unhide says so ("${m}")`, /Unhidden \(not published yet\)/.test(m) && (await item(b)).hidden === false);
@@ -189,7 +190,7 @@ async function run(label, launch, vp, touch) {
 
     // ---- 3. reorder the Photos section
     await gallery(page);
-    await page.click('.adm-tab[data-cat="photo"]');
+    await page.waitForTimeout(50); // no category tabs: every section is on the page
     await page.waitForSelector('.adm-run[data-run="photos"] [data-act="reorder"]', { timeout: 8000 });
     const [x, y, z] = await photosOrder(mine); // their order in the grid now; the goal is z, x, y
     await press(page.locator('.adm-run[data-run="photos"] [data-act="reorder"]'), () => !!document.querySelector('.adm-run[data-reorder="1"]'), "Reorder");
@@ -230,7 +231,7 @@ async function run(label, launch, vp, touch) {
     const its = await Promise.all([z, x, y].map(item));
     check(`${label} API: z, x, y carry ascending sort values`, its.every((i) => Number.isFinite(i.own.sort)) && its[0].own.sort < its[1].own.sort && its[1].own.sort < its[2].own.sort, JSON.stringify(its.map((i) => i.own.sort)));
     await gallery(page);
-    await page.click('.adm-tab[data-cat="photo"]');
+    await page.waitForTimeout(50); // no category tabs: every section is on the page
     const o2 = await photosOrder(mine);
     check(`${label} reload: the saved order holds (z x y)`, o2[0] === z && o2[1] === x && o2[2] === y, JSON.stringify(o2));
     check(`${label} publish`, (await publish(page)).status === 200);

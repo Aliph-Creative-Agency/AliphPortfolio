@@ -46,7 +46,7 @@ describe("text registry", () => {
   });
 });
 
-describe("fields (P-05: SEO head strings + SUBCATS / PROJECTS / TESTIMONIALS copy)", () => {
+describe("fields (P-05: SEO head strings + SUBCATS / TESTIMONIALS copy; PROJECTS is the tech table now)", () => {
   const D = defaults as Record<string, any>;
   const at = (path: (string | number)[]) => path.reduce((o: any, k) => (o == null ? o : o[k]), D);
 
@@ -56,7 +56,7 @@ describe("fields (P-05: SEO head strings + SUBCATS / PROJECTS / TESTIMONIALS cop
     for (const k of keys) {
       expect(D.I18N[k], k).toBeUndefined();
       expect(k).toMatch(
-        /^(meta\.(home|about|library)\.(title|description|ogTitle|ogDescription)|subcat\.(design|photo|tech)\.[a-z]+\.(name|desc|descShort)|project\.\d+\.(name|desc|tagline|body)|testimonial\.\d+\.(name|business|quote))$/,
+        /^(meta\.(home|about|library)\.(title|description|ogTitle|ogDescription)|subcat\.(design|photo|tech)\.[a-z]+\.(name|desc|descShort)|testimonial\.\d+\.(name|business|quote))$/,
       );
     }
   });
@@ -77,11 +77,11 @@ describe("fields (P-05: SEO head strings + SUBCATS / PROJECTS / TESTIMONIALS cop
     }
   });
 
-  it("covers every SUBCATS / PROJECTS / TESTIMONIALS entry and each path reaches its default", () => {
+  it("covers every SUBCATS / TESTIMONIALS entry (no PROJECTS fields: migration 0005) and each path reaches its default", () => {
     const n = (t: string) => registry.fields.filter((f) => f.table === t).length;
     const subs = Object.values(D.SUBCATS).flat().length;
     expect(n("SUBCATS")).toBe(subs * 3);
-    expect(n("PROJECTS")).toBe(D.PROJECTS.length * 4);
+    expect(n("PROJECTS")).toBe(0);
     expect(n("TESTIMONIALS")).toBe(D.TESTIMONIALS.length * 3);
     for (const f of registry.fields) {
       const v = at(f.path);

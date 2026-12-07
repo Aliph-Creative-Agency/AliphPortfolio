@@ -102,7 +102,7 @@ check("409: toast, reorder mode left, grid shows the saved order", (await sec("a
 
 // --- 390: buttons only, Photos ----------------------------------------------
 await page.setViewportSize({ width: 390, height: 800 });
-await page.locator('.adm-tab[data-cat="photo"]').click();
+await page.waitForTimeout(50);
 await page.waitForSelector('.adm-run[data-run="photos"] .adm-tile');
 const ph = await ids("photos");
 await sec("photos").locator("[data-act=reorder]").click();
@@ -134,6 +134,45 @@ await sec("videos").locator("[data-act=save-order]").click();
 await saved("videos");
 [ok, got] = await publishedOk(vw);
 check("390 published: /api/content videos rows ascending sort, item 3 first", (await draftOk(vw)) && ok, got);
+
+// --- design parts: Logos / Printables / Digital ads are sections of ONE run ---
+// Three design pieces filed as logos (not side by side in the run) get their own
+// section; reordering it moves only them, among the places they hold, and saves
+// the whole design run through the same order API (sub "ads").
+await page.setViewportSize({ width: 1440, height: 900 });
+const putSub = async (id, sub) => {
+  const row = (await read()).items.find((x) => x.id === id);
+  const body = { ...row.own, hidden: row.hidden, baseRev: row.rev };
+  if (sub) body.sub = sub; else delete body.sub;
+  return (await ctx.request.put(`${ORIGIN}/api/admin/gallery/${encodeURIComponent(id)}`, { headers: H, data: body })).status();
+};
+const run0 = await ids("ads");
+const L = [run0[1], run0[3], run0[5]];
+check("three design pieces filed as logos", (await Promise.all(L.map((id) => putSub(id, "logos")))).every((x) => x === 200));
+await page.goto(ORIGIN + "/admin/gallery/");
+await page.waitForSelector('.adm-run[data-run="logos"] .adm-tile');
+const runs = await page.locator('.adm-run[data-cat="design"]').evaluateAll((e) => e.map((x) => x.dataset.run));
+check("design sections: Logos, then Digital ads; empty Printables kept out", J(runs) === J(["logos", "ads"]), J(runs));
+check("Logos section holds the three, in run order", J(await ids("logos")) === J(L), (await ids("logos")).join(","));
+check("Digital ads holds the rest", J(await ids("ads")) === J(run0.filter((id) => !L.includes(id))));
+const chips = await page.locator("#chips a").evaluateAll((e) => e.map((a) => a.firstChild.textContent.trim()));
+check("jump chips: Client logos, Logos, Digital ads, Films, Photos", J(chips.slice(0, 5)) === J(["Client logos", "Logos", "Digital ads", "Films", "Photos"]), J(chips));
+await sec("logos").locator("[data-act=reorder]").click();
+const lEarlier = () => tile("logos", L[2]).locator("xpath=..").getByRole("button", { name: /^Earlier/ });
+await lEarlier().click();
+await lEarlier().click();
+const lw = [L[2], L[0], L[1]];
+check("Logos: Earlier x2 puts the third first", J(await ids("logos")) === J(lw));
+await sec("logos").locator("[data-act=save-order]").click();
+await saved("logos");
+const whole = run0.map((id) => (L.includes(id) ? lw[L.indexOf(id)] : id));
+check("saved: the whole design run in order, other pieces in their places", await draftOk(whole));
+check("Digital ads section unchanged", J(await ids("ads")) === J(run0.filter((id) => !L.includes(id))));
+[ok, got] = await publishedOk(whole);
+check("published: /api/content design rows, the logos moved among their own places", ok, got);
+await page.screenshot({ path: path.join(OUT, "order-design-parts-1440.png") });
+check("logos filed back as unfiled", (await Promise.all(L.map((id) => putSub(id, null)))).every((x) => x === 200));
+await publish();
 
 await browser.close();
 done();

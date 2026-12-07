@@ -71,7 +71,7 @@ async function galleryConflict(label, a, b, item) {
   const open = async (p) => {
     await p.goto(ORIGIN + "/admin/gallery/", { waitUntil: "load" });
     await p.waitForSelector(".adm-tile", { timeout: 20000 });
-    await p.click('.adm-tab[data-cat="photo"]');
+    await p.waitForTimeout(50); // no category tabs: every section is on the page
     await p.locator(`.adm-tile[data-id="${item.id}"]`).click();
     await p.waitForSelector("#drawer[open]");
   };

@@ -32,8 +32,8 @@ const D = defaults as unknown as Tables;
 /** Does the snapshot touch anything a region reads? Text that only an
  *  element or the head shows (P-06) and slots never do. */
 export function touchesRegions(s: Snapshot): boolean {
-  if (s.gallery.length) return true;
-  return Object.keys(s.text).some((k) => k === "pfVisit" || /^(subcat|project|testimonial)\./.test(k));
+  if (s.gallery.length || s.tech !== undefined) return true;
+  return Object.keys(s.text).some((k) => k === "pfVisit" || /^(subcat|testimonial)\./.test(k));
 }
 
 /** defaults.json + the published snapshot, as the renderers' tables, plus

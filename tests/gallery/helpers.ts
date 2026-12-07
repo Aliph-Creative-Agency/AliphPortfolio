@@ -29,8 +29,20 @@ async function token(): Promise<string> {
   return `${input}.${b64url(sig)}`;
 }
 
+/** The tech table back to what migration 0005 seeded (the three built-in
+ *  profiles, published, rev 1): its own INSERT, re-run. */
+export async function resetTech(): Promise<void> {
+  const m = env.TEST_MIGRATIONS.find((x) => x.name.startsWith("0005"));
+  const inserts = (m?.queries ?? []).filter((q) => /^\s*INSERT INTO tech\b/.test(q));
+  if (!inserts.length) throw new Error("migration 0005 seed not found");
+  await env.DB.batch([env.DB.prepare("DELETE FROM tech"), ...inserts.map((q) => env.DB.prepare(q))]);
+}
+/** draft locks of the seeded profiles */
+export const SEED_TECH_LOCKS = { "al-baydar": 1, "queens-retreat": 1, "seeko-seeko": 1 };
+
 /** Call in beforeEach: serves the JWKS for the stand-in key and clears the
- *  content tables. Pair with `uninstallAccess()` in afterEach. */
+ *  content tables (the tech table goes back to its seed). Pair with
+ *  `uninstallAccess()` in afterEach. */
 export async function installAccess(): Promise<void> {
   key ??= (await crypto.subtle.generateKey(RSA, true, ["sign", "verify"])) as CryptoKeyPair;
   resetJwksCache();
@@ -45,6 +57,7 @@ export async function installAccess(): Promise<void> {
     ["text_values", "slot_values", "gallery_items", "ring_picks", "logos"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
   );
   await env.DB.prepare("UPDATE meta SET v = '0' WHERE k = 'publish_rev'").run();
+  await resetTech();
   auditFloor = (await env.DB.prepare("SELECT coalesce(max(id), 0) AS m FROM audit").first<{ m: number }>())!.m;
   await clearMedia();
 }

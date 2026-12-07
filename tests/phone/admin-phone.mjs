@@ -160,16 +160,18 @@ async function gallery(context, L) {
   const ready = async () => {
     await page.goto(ORIGIN + "/admin/gallery/", { waitUntil: "load" });
     await page.waitForSelector("#grid .adm-tile", { timeout: 30000 });
+    // Home ring and Unused files are folded panels (details.adm-fold): open them, as a tap on their heading would
+    await page.evaluate(() => document.querySelectorAll("details.adm-fold").forEach((d) => { d.open = true; }));
     await page.waitForSelector(".adm-ring-box");
     await sleep(500);
   };
   await ready();
   check(`${L} gallery has no sideways scroll`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
-  // U-08: the category tabs and the start of the picture grid are on the first screen (it was 3 screens down)
-  const g = await page.evaluate(() => ({ tabs: document.getElementById("tabs").getBoundingClientRect().bottom + scrollY,
-    grid: document.getElementById("grid").getBoundingClientRect().top + scrollY, vh: innerHeight }));
-  check(`${L} U-08 the tabs and the picture grid start on the first screen`, g.tabs <= g.vh && g.grid < g.vh, `tabs end ${Math.round(g.tabs)}, grid ${Math.round(g.grid)} in ${g.vh}`);
+  // U-08: the jump chips (were the category tabs) and the start of the page's sections are on the first screen (it was 3 screens down)
+  const g = await page.evaluate(() => ({ tabs: document.getElementById("chips").getBoundingClientRect().bottom + scrollY,
+    grid: document.querySelector(".adm-stack > .adm-panel").getBoundingClientRect().top + scrollY, vh: innerHeight }));
+  check(`${L} U-08 the jump chips and the first section start on the first screen`, g.tabs <= g.vh && g.grid < g.vh, `tabs end ${Math.round(g.tabs)}, grid ${Math.round(g.grid)} in ${g.vh}`);
 
   // U-58: a ring opened on the phone: every pick row the same height, its three buttons on one line
   const ring = '.adm-ring-box[data-service="photo"]';
@@ -250,10 +252,12 @@ async function gallery(context, L) {
     : r.continue());
   await ready();
   const lrow = await page.evaluate(() => {
-    const ls = [...document.querySelectorAll("#logos-list .adm-logo")];
-    return { n: ls.length, inside: ls.every((l) => { const b = l.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth + 1; }) };
+    // design B: on a phone the logos are a horizontal swipe row (scroll-snap), so a tile may sit past the edge
+    // inside the row; the row box itself is inside the screen, it scrolls, and the page does not
+    const ls = [...document.querySelectorAll("#logos-list .adm-logo")], row = document.getElementById("logos-list"), b = row.getBoundingClientRect();
+    return { n: ls.length, inside: b.left >= 0 && b.right <= innerWidth + 1 && getComputedStyle(row).overflowX === "auto" && document.documentElement.scrollWidth <= innerWidth };
   });
-  check(`${L} logos panel: 3 tiles, all inside the screen`, lrow.n === 3 && lrow.inside, JSON.stringify(lrow));
+  check(`${L} logos panel: 3 tiles in a swipe row that fits the screen (the row scrolls, not the page)`, lrow.n === 3 && lrow.inside, JSON.stringify(lrow));
   small = await smallTargets(page, "#logos");
   check(`${L} U-02 logos targets >= 44 px`, !small.length, small.join(", "));
   await page.unroute("**/api/admin/logos");

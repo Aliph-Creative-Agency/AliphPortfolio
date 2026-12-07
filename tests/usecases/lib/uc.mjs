@@ -1,4 +1,4 @@
-// Use-case harness: local wrangler dev on 8901/9301, configs (Edge 1440 / WebKit 390 touch), step recorder, state reset.
+// Use-case harness: local wrangler dev on 8901/9301 (env PORT / INSPECTOR override), configs (Edge 1440 / WebKit 390 touch), step recorder, state reset.
 // Local D1/R2 only. Never --remote. Imports nothing from tests/qa (pinned to 8881).
 import { spawn, execSync } from "node:child_process";
 import { mkdirSync, appendFileSync, writeFileSync, existsSync, rmSync, cpSync } from "node:fs";
@@ -7,10 +7,11 @@ import { fileURLToPath } from "node:url";
 import { chromium, webkit, devices } from "playwright-core";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-export const ORCH = "D:/Personal/Projects/aliph-portfolio/.orchestration/teams/usecases";
+// UC_ORCH: where shots, runs and the state baseline go (another team's folder keeps its own baseline)
+export const ORCH = process.env.UC_ORCH || "D:/Personal/Projects/aliph-portfolio/.orchestration/teams/usecases";
 export const EDGE = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 export const WEBKIT = path.join(process.env.LOCALAPPDATA || "", "ms-playwright/webkit-2359/Playwright.exe");
-export const PORT = 8901, INSPECTOR = 9301;
+export const PORT = Number(process.env.PORT) || 8901, INSPECTOR = Number(process.env.INSPECTOR) || 9301;
 export const ORIGIN = `http://127.0.0.1:${PORT}`;
 const WRANGLER = path.join(ROOT, "node_modules/wrangler/bin/wrangler.js");
 const STATE = path.join(ROOT, ".wrangler/state");

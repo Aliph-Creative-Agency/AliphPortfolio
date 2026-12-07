@@ -2,6 +2,7 @@
 /** The main.js tables the renderers read (see tables.mjs TABLE_NAMES). */
 export type Tables = Record<string, any>;
 export const ORIGIN: string;
+export const TECH_TYPES: { id: string; en: string; ar: string; runEn: string; runAr: string }[];
 export const LANG: string;
 export const STAMP: string;
 export function servicesBlock(T: Tables): string;

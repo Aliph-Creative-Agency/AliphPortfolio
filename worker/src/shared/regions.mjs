@@ -11,6 +11,18 @@
 export const ORIGIN = "https://aliphcreative.com";
 export const LANG = "ar";
 
+/* The Tech solutions profile types (dashboard + library). `id` is what a
+   profile stores (PROJECTS[].profile.kind / snapshot tech[].type); `ar`/`en`
+   name one, `runAr`/`runEn` head the library's run of them. main.js's LIBSUBS
+   tech runs carry the same words. */
+export const TECH_TYPES = [
+  { id: "site", en: "Website", ar: "موقع", runEn: "Websites", runAr: "مواقع" },
+  { id: "app", en: "App", ar: "تطبيق", runEn: "Apps", runAr: "تطبيقات" },
+  { id: "portfolio", en: "Portfolio", ar: "معرض أعمال", runEn: "Portfolios", runAr: "معارض أعمال" },
+  { id: "system", en: "System", ar: "نظام", runEn: "Systems", runAr: "أنظمة" },
+  { id: "other", en: "Other", ar: "أخرى", runEn: "Other work", runAr: "أعمال أخرى" },
+];
+
 /* ══════════ 2. helpers, the page's own rules ══════════ */
 
 const esc = (s) => String(s)
@@ -79,18 +91,17 @@ export function archiveBlock(T) {
       { ar: "فيديوهات", of: (r) => !!(r.m && r.m.v) },
       { ar: "صور", of: (r) => !!(r.m && !r.m.v) },
     ],
-    tech: [
-      { ar: "مواقع", of: (r) => !!(r.p && r.p.profile.kind === "site") },
-      { ar: "تطبيقات", of: (r) => !!(r.p && r.p.profile.kind === "app") },
-    ],
+    /* one run per profile type, in the dashboard's type order (TECH_TYPES) */
+    tech: TECH_TYPES.map((ty) => ({ ar: ty.runAr, of: (r) => !!(r.p && r.p.profile.kind === ty.id) })),
   };
   const svc = T.CATS.filter((c) => c.id !== "all");
   return svc.map((cat) => {
     const media = T.MEDIA.filter((m) => m.c === cat.id).map((m) => ({ d: m.d, key: m.f, m }));
+    /* the profiles keep the dashboard's order (PROJECTS order), ahead of any tech media */
     const projects = cat.id === "tech"
       ? T.PROJECTS.filter((p) => p.cat === "tech" && p.profile).map((p) => ({ d: p.date, key: p.en, p }))
       : [];
-    const items = [...media, ...projects].sort(byNewest);
+    const items = [...projects, ...media.sort(byNewest)];
     if (!items.length) return "";
     const claimed = new Set();
     const runs = [];
@@ -161,12 +172,12 @@ export function projectsLD(T) {
         "@type": "ListItem",
         "position": i + 1,
         "item": {
-          "@type": p.profile.kind === "app" ? "SoftwareApplication" : "WebSite",
+          "@type": p.profile.kind === "app" || p.profile.kind === "system" ? "SoftwareApplication" : "WebSite",
           "name": p[LANG],
           "alternateName": p.en,
           "description": p.desc[LANG],
-          "url": p.profile.url,
-          "dateCreated": p.date,
+          "url": p.profile.url || undefined,
+          "dateCreated": p.date || undefined,
           "inLanguage": LANG,
           "creator": { "@id": ORG_ID },
         },

@@ -34,11 +34,12 @@ const entry = (key: string): TextField => {
   return { key, locales: (e.locales ?? ["ar", "en"]) as ("ar" | "en")[], max: e.maxLength };
 };
 // one per sink kind: element text, richline, aria-label, <title>, meta content,
-// main.js innerHTML (SUBCATS name), @static region html (projects,
-// testimonials), JSON-LD (projects, testimonials)
+// main.js innerHTML (SUBCATS name), @static region html (testimonials),
+// JSON-LD (testimonials). The tech profiles (projects) have their own table and
+// validator since migration 0005: tests/tech/tech.test.ts covers their sinks.
 const TEXT_KEYS = [
   "abLead", "heroPara", "testiLabelNext", "meta.home.description", "meta.library.title", "meta.library.description",
-  "subcat.design.posters.name", "subcat.tech.apps.desc", "project.1.body", "project.2.name", "project.2.tagline",
+  "subcat.design.posters.name", "subcat.tech.apps.desc",
   "testimonial.0.name", "testimonial.0.business", "testimonial.0.quote",
 ].map(entry);
 const SLOT = "home.media.1";
@@ -196,7 +197,7 @@ describe("Q-07 refused at the API (400, store unchanged)", () => {
     for (const f of TEXT_KEYS) {
       expect((await setText(f.key, f.locales[0], "ا".repeat(f.max + 1))).status, f.key).toBe(400);
     }
-    expect((await setText("project.1.body", "en", "x".repeat(entry("project.1.body").max))).status).toBe(200);
+    expect((await setText("testimonial.0.quote", "en", "x".repeat(entry("testimonial.0.quote").max))).status).toBe(200);
     expect((await setSlotAlt("x".repeat(ALT_MAX + 1), "")).status).toBe(400);
     expect((await setText("abLead", "en", "x".repeat(100_000))).status).toBe(400);
   });

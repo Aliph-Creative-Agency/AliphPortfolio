@@ -8,9 +8,12 @@ async function gallery(label, mk, touch) {
   const w = watch(page);
   page.on("response", (r) => { if (r.status() === 404) w.errors.push("404 " + r.url()); });
   await page.goto(ORIGIN + "/admin/gallery/", { waitUntil: "load" });
-  const dash = page.locator('.adm-topbar a[href="/admin/"]');
+  // design B: the Media page goes back to the dashboard (the "Dashboard" back link under the top bar); the
+  // dashboard's "Edit website" tile opens the editor, whose own page switcher reaches About and Library
+  const dash = page.locator('a.adm-back[href="/admin/"]');
   check(`${label} gallery has Dashboard link`, await dash.isVisible());
-  for (const h of ["/admin/edit/", "/admin/edit/about", "/admin/edit/library"]) check(`${label} link ${h}`, await page.locator(`.adm-topbar a[href="${h}"]`).isVisible());
+  const home = await (await page.context().request.get(ORIGIN + "/admin/")).text();
+  check(`${label} the dashboard links the editor (/admin/edit/)`, /href="\/admin\/edit\/"/.test(home));
   const bh = await page.locator("#pub-btn").evaluate((e) => e.getBoundingClientRect().height);
   const dh = await dash.evaluate((e) => e.getBoundingClientRect().height);
   check(`${label} touch targets >= 44px`, bh >= 44 && dh >= 44, `${bh}/${dh}`);
@@ -50,7 +53,8 @@ async function film(label, mk, touch) {
     await page.evaluate(() => window.aliphEditorMedia && window.aliphEditorMedia.close());
     await page.evaluate(() => document.querySelector(".filmstrip").scrollIntoView({ block: "center" }));
     let pos = null;
-    for (let t = 0; t < 40 && !pos; t++) { pos = await pick(page, k); if (!pos) await sleep(250); }
+    // four frames of ~485 px make a 1940 px lap at 1440 wide: a frame can be off screen for ~15 s, so wait up to a lap
+    for (let t = 0; t < 240 && !pos; t++) { pos = await pick(page, k); if (!pos) await sleep(250); }
     const hit = pos && await page.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y); const f = e && e.closest(".film-frame"); return f ? "frame" + f.dataset.frame : (e ? e.tagName + "." + e.className : "none"); }, pos);
     check(`${label} frame ${k + 1} visible`, !!pos, String(hit));
     if (!pos) continue;

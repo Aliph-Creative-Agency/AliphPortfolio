@@ -36,7 +36,7 @@ await page.goto(ORIGIN + "/admin/gallery/");
 await page.waitForSelector(".adm-tile");
 const tile = (id) => page.locator(`.adm-tile[data-id="${id}"]`);
 const open = async (id, cat) => {
-  await page.click(`.adm-tab[data-cat="${cat}"]`);
+  await page.waitForTimeout(50); // no category tabs: every section is on the page
   await tile(id).click();
   await page.waitForSelector("#drawer[open]");
 };

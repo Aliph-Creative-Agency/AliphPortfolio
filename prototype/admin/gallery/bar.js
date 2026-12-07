@@ -1,9 +1,11 @@
-/* Gallery top bar: draft-changes count + Publish. Same API and messages as the editor's Publish
+/* Media Publish bar (the ink bar at the bottom): draft-changes count + Publish. Same API and messages as the editor's Publish
    (window.aliphEditorApi.changes() -> publish(token); 409 = the draft moved, show the new count and ask again). */
 const api = window.aliphEditorApi;
 const $ = (id) => document.getElementById(id);
 const btn = $("pub-btn"), state = $("pub-state"), dlg = $("pub-dlg"), text = $("pub-text"), msg = $("pub-msg"), yes = $("pub-yes"), no = $("pub-no");
 let last = null;
+// who is signed in, in the top bar
+api.whoami().then((j) => { const w = $("who"); if (w && j && j.email) w.textContent = "Signed in as " + j.email; }, () => {});
 
 function paint() {
   const n = last ? last.changes.length : 0;
@@ -45,5 +47,6 @@ btn.addEventListener("click", () => ask());
 no.addEventListener("click", () => dlg.close());
 dlg.addEventListener("close", paint);
 document.addEventListener("logos:changed", refresh);
+document.addEventListener("tech:changed", refresh);
 refresh();
 setInterval(() => { if (!document.hidden && !dlg.open) refresh(); }, 4000);

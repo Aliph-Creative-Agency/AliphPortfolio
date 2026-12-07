@@ -17,6 +17,9 @@
 //                stages one). A logo's position is its index in the
 //                snapshot's list; a revision with no logos (every one made
 //                before them) stages every logo as removed.
+//   tech         the same, from the revision's `tech`, or the built-in
+//                profiles when it has none (every revision made before the
+//                table, or one whose profiles equalled the defaults).
 //   audit        one 'restore' row, target 'rev:<id>'.
 // Only rows whose draft actually changes are written, and each of them gets
 // rev + 1, so a save still holding a pre-restore lock is a 409 and publish's
@@ -27,8 +30,8 @@
 
 import type { AdminCtx, Env } from "../index";
 import type { Snapshot } from "../store";
-import { emptySnapshot } from "../store";
-import { validateGalleryItem, validateLogo, validateRing, validateSlot, validateText } from "../validate";
+import { emptySnapshot, techOf } from "../store";
+import { validateGalleryItem, validateLogo, validateRing, validateSlot, validateTech, validateText } from "../validate";
 import { diff } from "./diff";
 import { json } from "./http";
 
@@ -81,7 +84,7 @@ async function list(db: D1Database, url: URL): Promise<Response> {
 }
 
 /** The statements that make the draft equal `snap` (text, slots, logos,
- *  gallery, rings), plus what had to be skipped. */
+ *  gallery, rings, tech), plus what had to be skipped. */
 export function restoreStatements(db: D1Database, snap: Snapshot, by: string) {
   const skipped: string[] = [];
   const text: [string, string, string][] = [];
@@ -106,6 +109,21 @@ export function restoreStatements(db: D1Database, snap: Snapshot, by: string) {
     const ok = validateLogo(l);
     if (ok.ok) logos.push([ok.value.id, ok.value.key, ok.value.w, ok.value.h, logos.length]);
     else skipped.push(`logo:${(l as { id?: unknown })?.id}`);
+  }
+  // [id, name_ar, name_en, tagline_ar, tagline_en, desc_ar, desc_en, body_ar, body_en, type, url, date, cover,
+  //  shots_json, position]: the tech columns; position = the profile's index in the list
+  const tech: (string | number)[][] = [];
+  for (const t of techOf(snap)) {
+    const ok = validateTech(t);
+    if (!ok.ok) {
+      skipped.push(`tech:${(t as { id?: unknown })?.id}`);
+      continue;
+    }
+    const v = ok.value;
+    tech.push([
+      v.id, v.name.ar, v.name.en, v.tagline.ar, v.tagline.en, v.desc.ar, v.desc.en, v.body.ar, v.body.en,
+      v.type, v.url, v.date, v.cover, JSON.stringify(v.shots), tech.length,
+    ]);
   }
   // [id, src, poster, cat, sub, ratio, date, alt_ar, alt_en, hidden, sort]: the gallery_items columns
   const gallery: (string | number | null)[][] = [];
@@ -136,8 +154,13 @@ export function restoreStatements(db: D1Database, snap: Snapshot, by: string) {
   const logosJson = JSON.stringify(logos);
   const galleryJson = JSON.stringify(gallery);
   const ringsJson = JSON.stringify(rings);
+  const techJson = JSON.stringify(tech);
   const col = (i: number) => `json_extract(value, '$[${i}]')`;
   const LOGO_COLS = ["key", "w", "h", "position"];
+  const TECH_COLS = [
+    "name_ar", "name_en", "tagline_ar", "tagline_en", "desc_ar", "desc_en", "body_ar", "body_en",
+    "type", "url", "date", "cover", "shots_json", "position",
+  ];
   const GALLERY_COLS = ["src", "poster", "cat", "sub", "ratio", "date", "alt_ar", "alt_en", "hidden", "sort"];
 
   const stmts = [
@@ -191,6 +214,22 @@ export function restoreStatements(db: D1Database, snap: Snapshot, by: string) {
          WHERE state = 'active' AND NOT EXISTS (SELECT 1 FROM json_each(?1) WHERE ${col(0)} = logos.id)`,
       )
       .bind(logosJson, by),
+    db
+      .prepare(
+        `INSERT INTO tech (id, ${TECH_COLS.join(", ")}, state, created_by, updated_by)
+         SELECT ${[0, ...TECH_COLS.map((_, i) => i + 1)].map(col).join(", ")}, 'active', ?2, ?2
+         FROM json_each(?1) WHERE true
+         ON CONFLICT (id) DO UPDATE SET ${TECH_COLS.map((c) => `${c} = excluded.${c}`).join(", ")}, state = 'active',
+           rev = rev + 1, updated_at = ${NOW}, updated_by = ?2
+         WHERE tech.state IS NOT 'active' OR ${TECH_COLS.map((c) => `tech.${c} IS NOT excluded.${c}`).join(" OR ")}`,
+      )
+      .bind(techJson, by),
+    db
+      .prepare(
+        `UPDATE tech SET state = 'deleted', rev = rev + 1, updated_at = ${NOW}, updated_by = ?2
+         WHERE state = 'active' AND NOT EXISTS (SELECT 1 FROM json_each(?1) WHERE ${col(0)} = tech.id)`,
+      )
+      .bind(techJson, by),
     db
       .prepare(
         `INSERT INTO gallery_items (id, ${GALLERY_COLS.join(", ")}, state, updated_by)

@@ -201,7 +201,6 @@ function draw(s) {
 function build() {
   const host = $("rings");
   host.textContent = "";
-  host.append(el("h2", "", "Ring picks"));
   // U-08: on a phone each ring folds to its title and state line, so the pictures are not buried under ~2000 px
   // of picks; a wider screen opens them as before
   const phone = window.matchMedia("(max-width: 520px)").matches;
@@ -240,6 +239,12 @@ function sync() {
     if (!r) continue;
     if (!work[s] || !dirty(s)) work[s] = [...r.ids];
     draw(s);
+  }
+  // the folded panel's summary line: how many rings, how many picks
+  const sum = $("ring-sum");
+  if (sum) {
+    const live = SERVICES.filter(([s]) => work[s]);
+    sum.textContent = `${live.length} rings, ${live.reduce((n, [s]) => n + work[s].length, 0)} picks`;
   }
 }
 

@@ -3,7 +3,8 @@
 // sniffed (the name and the declared type are never trusted), the key is a
 // fresh free one, and the put only writes if the key is still free (F-05).
 // Differences: PNG, WebP, JPEG and AVIF only, up to 5 MB. SVG is refused
-// (it can carry script), as is everything else.
+// (it can carry script), as is everything else. imageUpload() is the same
+// pipeline for any picture-only prefix (the tech profiles use it).
 
 import type { AdminCtx, Env } from "../index";
 import { CACHE, IF_ABSENT, KEY_TAKEN, MEDIA_ORIGIN, audit, freeKeyBase, readHead, tooBig } from "../gallery/upload";
@@ -13,12 +14,25 @@ import { SNIFF_BYTES, sniff } from "../gallery/sniff";
 export const LOGO_MAX = 5 * 1024 * 1024;
 const WORDING = "unsupported file type (png, webp, jpeg, avif)";
 
-export async function logoUpload(request: Request, env: Env, ctx: AdminCtx): Promise<Response> {
+/** One picture-only upload under admin/<prefix>/ (logos here, tech/upload.ts for the tech profiles). */
+export interface ImageUpload {
+  prefix: string;
+  max: number;
+  /** the 413 wording, e.g. "logo over 5 MB" */
+  tooBig: string;
+  /** the audit action, e.g. "logo.upload" */
+  action: string;
+}
+
+export const logoUpload = (request: Request, env: Env, ctx: AdminCtx): Promise<Response> =>
+  imageUpload(request, env, ctx, { prefix: "logos", max: LOGO_MAX, tooBig: "logo over 5 MB", action: "logo.upload" });
+
+export async function imageUpload(request: Request, env: Env, ctx: AdminCtx, o: ImageUpload): Promise<Response> {
   const declared = Number(request.headers.get("content-length"));
   const hasLen = request.headers.has("content-length") && Number.isFinite(declared);
-  if (hasLen && declared > LOGO_MAX) {
+  if (hasLen && declared > o.max) {
     await request.body?.cancel();
-    return tooBig("logo over 5 MB");
+    return tooBig(o.tooBig);
   }
   if (hasLen && (declared < 0 || !Number.isInteger(declared))) {
     await request.body?.cancel();
@@ -36,9 +50,9 @@ export async function logoUpload(request: Request, env: Env, ctx: AdminCtx): Pro
 
   // buffer, counting, never past the cap
   let total = head.length;
-  if (total > LOGO_MAX) {
+  if (total > o.max) {
     await reader.cancel();
-    return tooBig("logo over 5 MB");
+    return tooBig(o.tooBig);
   }
   const parts: Uint8Array[] = chunks.slice();
   if (!done) {
@@ -46,21 +60,21 @@ export async function logoUpload(request: Request, env: Env, ctx: AdminCtx): Pro
       const r = await reader.read();
       if (r.done) break;
       total += r.value.length;
-      if (total > LOGO_MAX) {
+      if (total > o.max) {
         await reader.cancel();
-        return tooBig("logo over 5 MB");
+        return tooBig(o.tooBig);
       }
       parts.push(r.value);
     }
   }
   const buf = new Uint8Array(total);
-  let o = 0;
+  let at = 0;
   for (const c of parts) {
-    buf.set(c, o);
-    o += c.length;
+    buf.set(c, at);
+    at += c.length;
   }
 
-  const nb = await freeKeyBase(env, request.headers.get("x-file-name") ?? "", kind.ext, "logos");
+  const nb = await freeKeyBase(env, request.headers.get("x-file-name") ?? "", kind.ext, o.prefix);
   if (!nb) return KEY_TAKEN();
   const key = `${nb.base}.${kind.ext}`;
   const put = await env.MEDIA_BUCKET.put(key, buf, {
@@ -68,6 +82,6 @@ export async function logoUpload(request: Request, env: Env, ctx: AdminCtx): Pro
     onlyIf: IF_ABSENT(),
   });
   if (!put) return KEY_TAKEN();
-  await audit(env, ctx.adminEmail, "logo.upload", key, { size: total, type: kind.type });
-  return json({ key, url: `${MEDIA_ORIGIN}/${key}`, type: kind.type, size: total }, 201);
+  await audit(env, ctx.adminEmail, o.action, key, { size: total, type: kind.type });
+  return json({ key, url: `${MEDIA_ORIGIN}/${key}`, preview: `/api/admin/media/${key}`, type: kind.type, size: total }, 201);
 }

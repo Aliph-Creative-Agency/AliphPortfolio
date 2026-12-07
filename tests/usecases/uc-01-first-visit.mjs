@@ -27,18 +27,18 @@ async function run(cfg) {
     await S(1, "dashboard", "h1, lede, count 0, five links, signed-in line, no 4xx", async (c) => {
       const r = await page.goto(ORIGIN + "/admin/", { waitUntil: "load" });
       c.ok(r.status() === 200, `status ${r.status()}`);
-      await page.waitForFunction(() => document.getElementById("changes-n").textContent.trim() !== "–", null, { timeout: 3000 }).catch(() => {});
+      await page.waitForFunction(() => document.getElementById("pub-n").textContent.trim() !== "–", null, { timeout: 3000 }).catch(() => {});
       const d = await page.evaluate(() => ({
         h1: document.querySelector("h1")?.textContent.trim(),
         lede: document.querySelector(".adm-lede")?.textContent.trim(),
-        n: document.getElementById("changes-n").textContent.trim(),
+        n: document.getElementById("pub-n").textContent.trim(),
         who: document.getElementById("who").textContent.trim(),
-        links: [...document.querySelectorAll(".adm-links a b")].map((b) => b.textContent.trim()),
+        links: [...document.querySelectorAll(".adm-tile-o b")].filter((b) => b.offsetParent).map((b) => b.textContent.trim()),
       }));
       c.note(JSON.stringify(d));
       c.ok(d.h1 === "Edit the site", "h1");
       c.ok(d.n === "0", `draft count "${d.n}" (expected 0 within 3 s)`);
-      c.ok(d.links.join() === "Home,About,Library,Gallery,History", `links ${d.links.join()}`);
+      c.ok(/^Edit website,Media,Tech solutions,(Client reviews,)?History$/.test(d.links.join()), `links ${d.links.join()}`);
       c.ok(/^Signed in as \S+@\S+/.test(d.who), `signed-in line is "${d.who}"`);
       const fav = { link: await page.locator("link[rel~=icon]").count(), status: (await page.request.get(ORIGIN + "/favicon.ico")).status() };
       c.known("U-06", fav.link > 0 || fav.status === 200, `no icon link and /favicon.ico is ${fav.status} (console 404 on every admin page)`);
@@ -56,7 +56,7 @@ async function run(cfg) {
       c.known("U-01", d.controls.length > 0 || d.where, "dashboard has no Publish control and does not say where publishing is");
     });
 
-    if (!cfg.touch) await S(3, "tab-order", "Tab visits the five links in order, each with a visible focus ring", async (c) => {
+    if (!cfg.touch) await S(3, "tab-order", "Tab visits the dashboard tiles in order, each with a visible focus ring", async (c) => {
       const seen = [];
       for (let i = 0; i < 8; i++) {
         await page.keyboard.press("Tab");
@@ -67,14 +67,16 @@ async function run(cfg) {
         if (seen.at(-1).t === "History") break;
       }
       c.note(JSON.stringify(seen));
-      const links = seen.filter((s) => ["Home", "About", "Library", "Gallery", "History"].includes(s.t));
-      c.ok(links.length === 5, `reached ${links.length}/5 links`);
+      // design B: the tiles are Edit website, Media, Tech solutions, (Client reviews when its sheet is set), History
+      const want = await page.evaluate(() => [...document.querySelectorAll(".adm-tile-o b")].filter((b) => b.offsetParent).map((b) => b.textContent.trim()));
+      const links = seen.filter((s) => want.includes(s.t));
+      c.ok(links.length === want.length && links.map((s) => s.t).join() === want.join(), `reached ${links.length}/${want.length} tiles in order`);
       c.ok(links.every((s) => s.ring !== "none"), "a link without a focus ring");
     });
 
     await S(4, "editor-home", "editor bar with every control; bar does not cover nav or hero title", async (c) => {
       await page.goto(ORIGIN + "/admin/", { waitUntil: "load" });
-      await tapOrClick(page, '.adm-links a[href="/admin/edit/"]', cfg);
+      await tapOrClick(page, '.adm-tiles a[href="/admin/edit/"]', cfg);
       await page.waitForSelector(".ed-bar", { timeout: 15000 });
       await page.waitForTimeout(2500); // curtain + editor boot
       const d = await page.evaluate(() => {
@@ -158,19 +160,19 @@ async function run(cfg) {
     await S(8, "gallery", "Gallery page: h1, summary with counts, add zone, client logos, rings, cleanup, tabs, grid", async (c) => {
       await tapOrClick(page, '.ed-bar a[href="/admin/"]', cfg);
       await page.waitForURL(/\/admin\/$/);
-      await tapOrClick(page, '.adm-links a[href="/admin/gallery/"]', cfg);
+      await tapOrClick(page, '.adm-tiles a[href="/admin/gallery/"]', cfg);
       await page.waitForURL(/\/admin\/gallery\//);
       await page.waitForFunction(() => !/Loading/.test(document.getElementById("summary").textContent), null, { timeout: 15000 }).catch(() => {});
       await page.waitForTimeout(1500);
       const d = await page.evaluate(() => ({
         h1: document.querySelector("h1").textContent, sum: document.getElementById("summary").textContent,
-        tiles: document.querySelectorAll("#grid button, #grid li").length, tabs: [...document.querySelectorAll("#tabs [role=tab]")].map((t) => t.textContent.trim()),
+        tiles: document.querySelectorAll("#grid button, #grid li").length, tabs: [...document.querySelectorAll("#chips a")].map((t) => t.textContent.trim()), /* B: jump chips, no tabs */
         rings: document.querySelectorAll("#rings > *").length, font: getComputedStyle(document.querySelector("h1")).fontFamily,
         dashFont: null,
       }));
       c.note(JSON.stringify(d));
       c.ok(/^\d+ items, 0 changed and not published$/.test(d.sum), `summary "${d.sum}"`);
-      c.ok(d.tiles > 0 && d.tabs.length > 0, "grid/tabs empty");
+      c.ok(d.tiles > 0 && d.tabs.length > 0, "grid/jump chips empty");
       const g = await page.evaluate(() => ({ grid: Math.round(document.getElementById("grid").getBoundingClientRect().top + scrollY), logos: Math.round(document.getElementById("logos").getBoundingClientRect().top + scrollY), vh: innerHeight }));
       c.note(`grid starts at ${g.grid}px = ${(g.grid / g.vh).toFixed(1)} screens; client logos at ${(g.logos / g.vh).toFixed(1)} screens`);
       if (cfg.touch) c.known("U-08", g.grid < 3 * g.vh, `phone: the pictures start ${(g.grid / g.vh).toFixed(1)} screens down, under the ring panels`);
@@ -203,8 +205,8 @@ async function run(cfg) {
 
     await S(11, "reload-dashboard", "reload /admin/: draft count still 0", async (c) => {
       await page.goto(ORIGIN + "/admin/", { waitUntil: "load" });
-      await page.waitForFunction(() => document.getElementById("changes-n").textContent.trim() !== "–", null, { timeout: 3000 }).catch(() => {});
-      c.ok((await page.locator("#changes-n").textContent()).trim() === "0", "draft count");
+      await page.waitForFunction(() => document.getElementById("pub-n").textContent.trim() !== "–", null, { timeout: 3000 }).catch(() => {});
+      c.ok((await page.locator("#pub-n").textContent()).trim() === "0", "draft count");
     });
   } finally { await browser.close(); }
 

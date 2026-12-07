@@ -8,14 +8,16 @@
 //   gallery  one per item id (an override, an upload, a staged removal)
 //   rings    one per service
 //   logos    one per logo id (added, removed, moved on the strip, or its file/size changed)
+//   tech     one per Tech solutions profile id (added, removed, moved, or any field changed);
+//            a snapshot without `tech` stands for the built-in profiles (store.ts techOf)
 // `page` is where the admin finds it (registry `page`; slots carry it in their
 // id; the rings live on home). `rev` and `locks` never count as a change.
 // Pure: no D1, so tests and history can call it on any two snapshots.
 
 import registry from "../generated/registry.json";
-import type { Snapshot } from "../store";
+import { techOf, type Snapshot } from "../store";
 
-export type Section = "text" | "slots" | "gallery" | "rings" | "logos";
+export type Section = "text" | "slots" | "gallery" | "rings" | "logos" | "tech";
 
 export interface Change {
   section: Section;
@@ -24,7 +26,7 @@ export interface Change {
   locales?: ("ar" | "en")[];
 }
 
-const SECTIONS: Section[] = ["text", "slots", "gallery", "rings", "logos"];
+const SECTIONS: Section[] = ["text", "slots", "gallery", "rings", "logos", "tech"];
 
 /* key / slot id → page, from the registry the editor writes against */
 const PAGE = new Map<string, string>();
@@ -87,20 +89,22 @@ export function diff(next: Snapshot, prev: Snapshot): Change[] {
     if (canonical(next.rings[id]) !== canonical(prev.rings[id])) out.push({ section: "rings", id, page: "home" });
   }
 
-  // logos: by id, and a logo whose place among the logos both sides have differs counts as moved
-  const la = next.logos ?? [];
-  const lb = prev.logos ?? [];
+  // logos and tech: by id, and one whose place among the ones both sides have differs counts as moved
+  for (const id of orderedChanges(next.logos ?? [], prev.logos ?? [])) out.push({ section: "logos", id });
+  for (const id of orderedChanges(techOf(next), techOf(prev))) out.push({ section: "tech", id, page: "library" });
+
+  return out.sort((x, y) => SECTIONS.indexOf(x.section) - SECTIONS.indexOf(y.section));
+}
+
+/** Ids added, removed, changed, or moved relative to the ids both lists have. */
+function orderedChanges<T extends { id: string }>(la: T[], lb: T[]): string[] {
   const ida = new Set(la.map((l) => l.id));
   const idb = new Set(lb.map((l) => l.id));
   const rankA = la.filter((l) => idb.has(l.id)).map((l) => l.id);
   const rankB = lb.filter((l) => ida.has(l.id)).map((l) => l.id);
   const lma = byId(la);
   const lmb = byId(lb);
-  for (const id of unionKeys(Object.fromEntries(lma), Object.fromEntries(lmb))) {
-    if (canonical(lma.get(id)) !== canonical(lmb.get(id)) || rankA.indexOf(id) !== rankB.indexOf(id)) {
-      out.push({ section: "logos", id });
-    }
-  }
-
-  return out.sort((x, y) => SECTIONS.indexOf(x.section) - SECTIONS.indexOf(y.section));
+  return unionKeys(Object.fromEntries(lma), Object.fromEntries(lmb)).filter(
+    (id) => canonical(lma.get(id)) !== canonical(lmb.get(id)) || rankA.indexOf(id) !== rankB.indexOf(id),
+  );
 }
